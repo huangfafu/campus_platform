@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:#555;}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
+    .stat-card {
+      background: linear-gradient(135deg, #ffb6c1, #add8e6);
+      color: white;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+    .stat-label {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    .plant-card {
+      transition: transform 0.3s;
+      cursor: pointer;
+    }
+    .plant-card:hover {
+      transform: translateY(-5px);
+    }
+    .plant-image {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+    .logout-btn {
+      background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+      border: none;
+      border-radius: 25px;
+      padding: 12px 30px;
+      color: white;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+    .logout-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
+      color: white;
+    }
+    .soil-card {
+      transition: transform 0.3s;
+      cursor: pointer;
+    }
+    .soil-card:hover {
+      transform: translateY(-5px);
+    }
+    .soil-image {
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(45deg, #8B4513, #A0522D);
+      border-radius: 50%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  {% include "partials/nav.html" %}
+
+  <div class="container">
+    <div class="row g-4">
+      <!-- 用户信息 -->
+      <div class="col-lg-4">
+        <div class="card">
+          <div class="card-body text-center">
+            <img id="user-avatar" src="https://via.placeholder.com/120x120/ffb6c1/ffffff?text=用户" class="rounded-circle mb-3" style="width: 120px; height: 120px; object-fit: cover; border: 4px solid #ffb6c1;">
+            <h5 id="user-name">用户名</h5>
+            <p class="text-muted mb-3" id="user-role">学生</p>
+            <div class="d-flex justify-content-center gap-2">
+              <button class="btn btn-outline-primary btn-sm" onclick="window.location.href='/profile/'">
+                <i class="fas fa-edit me-1"></i>编辑资料
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数据统计 -->
+      <div class="col-lg-8">
+        <div class="row g-3 mb-4">
+          <div class="col-md-3">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-coin">--</div>
+              <div class="stat-label">虚拟币 <i class="fas fa-coins"></i></div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-level">--</div>
+              <div class="stat-label">校园等级</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-posts">--</div>
+              <div class="stat-label">发布动态</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-active">--</div>
+              <div class="stat-label">今日活跃</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 我的绿植 -->
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-seedling me-2"></i>我的绿植</h5>
+          </div>
+          <div class="card-body">
+            <div class="row g-3" id="plants-container">
+              <!-- 动态加载绿植 -->
+            </div>
+            <div class="text-center mt-3">
+              <button class="btn btn-outline-success" onclick="window.location.href='/shop/'">
+                <i class="fas fa-plus me-1"></i>前往商城选购绿植
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 我的土壤 -->
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-mountain me-2"></i>我的土壤</h5>
+          </div>
+          <div class="card-body">
+            <div class="row g-3" id="soil-container">
+              <!-- 动态加载土壤 -->
+            </div>
+            <div class="text-center mt-3">
+              <button class="btn btn-outline-brown" onclick="window.location.href='/shop/'">
+                <i class="fas fa-shopping-cart me-1"></i>前往商城购买土壤
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 退出登录 -->
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-body text-center">
+            <h5 class="mb-3">账户操作</h5>
+            <button class="logout-btn" onclick="logout()">
+              <i class="fas fa-sign-out-alt me-2"></i>退出登录
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const api = {
+      profile: "/api/profile/",
+      myPlants: "/api/my/plants/",
+      updatePlant: "/api/my/plants/update/",
+      mySoil: "/api/my/soil/",
+    };
+
+    // 加载用户资料
+    async function loadProfile() {
+      try {
+        const res = await fetch(api.profile);
+        const profile = await res.json();
+
+        document.getElementById("user-name").textContent = profile.name || profile.username;
+        document.getElementById("user-role").textContent = profile.role_display;
+        document.getElementById("user-avatar").src = profile.avatar || "https://via.placeholder.com/120x120/ffb6c1/ffffff?text=用户";
+
+        document.getElementById("stat-coin").textContent = profile.coin || "--";
+        document.getElementById("stat-level").textContent = profile.level || "--";
+        document.getElementById("stat-posts").textContent = profile.posts || "--";
+        document.getElementById("stat-active").textContent = profile.active || "--";
+
+        // 更新导航栏数据
+        const navCoin = document.getElementById("nav-coin");
+        const navAvatar = document.getElementById("nav-avatar");
+        const navStatCoin = document.getElementById("nav-stat-coin");
+        const navStatLevel = document.getElementById("nav-stat-level");
+        const navStatActive = document.getElementById("nav-stat-active");
+        const navStatPosts = document.getElementById("nav-stat-posts");
+
+        if (navCoin) navCoin.textContent = profile.coin || "--";
+        if (navAvatar) navAvatar.src = profile.avatar || "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+        if (navStatCoin) navStatCoin.textContent = profile.coin || "--";
+        if (navStatLevel) navStatLevel.textContent = profile.level || "--";
+        if (navStatActive) navStatActive.textContent = profile.active || "--";
+        if (navStatPosts) navStatPosts.textContent = `${profile.posts || "--"} 条`;
+
+      } catch (e) {
+        console.warn("加载资料失败:", e);
+      }
+    }
+
+    // 加载用户绿植
+    async function loadPlants() {
+      try {
+        const res = await fetch(api.myPlants);
+        const plants = await res.json();
+
+        const container = document.getElementById("plants-container");
+        if (plants.length === 0) {
+          container.innerHTML = '<div class="col-12 text-center text-muted"><i class="fas fa-seedling fa-2x mb-2"></i><div>您还没有绿植，快去商城选购吧！</div></div>';
+          return;
+        }
+
+        container.innerHTML = plants.map(plant => `
+          <div class="col-md-4">
+            <div class="plant-card card h-100">
+              <div class="card-body text-center">
+                <img src="${plant.image}" class="plant-image mb-2" alt="${plant.name}">
+                <h6>${plant.alias || plant.name}</h6>
+                <p class="text-muted small mb-2">种植时间：${plant.plant_date}</p>
+                <span class="badge bg-${plant.status === '健康' ? 'success' : plant.status === '茁壮' ? 'info' : 'warning'}">${plant.status}</span>
+                ${plant.description ? `<p class="text-muted small mt-2">${plant.description}</p>` : ''}
+                <div class="mt-3">
+                  <button class="btn btn-sm btn-outline-primary me-1" onclick="editPlant(${plant.id}, '${plant.alias || ''}', '${plant.story || ''}', ${plant.is_shared || false})">
+                    <i class="fas fa-edit"></i> 编辑
+                  </button>
+                  ${plant.story ? `<button class="btn btn-sm btn-outline-info" onclick="viewStory('${plant.alias || plant.name}', '${plant.story}')">
+                    <i class="fas fa-book"></i> 故事
+                  </button>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join("");
+
+      } catch (e) {
+        console.warn("加载绿植失败:", e);
+        document.getElementById("plants-container").innerHTML = '<div class="col-12 text-center text-muted">加载失败，请稍后重试</div>';
+      }
+    }
+
+    // 编辑绿植
+    function editPlant(plantId, alias, story, isShared) {
+      // 创建编辑模态框
+      const modalHtml = `
+        <div class="modal fade" id="editPlantModal" tabindex="-1">
+          <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">编辑绿植</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label">绿植别名（可选）</label>
+                  <input type="text" class="form-control" id="plantAlias" placeholder="为您的绿植取一个好听的名字" value="${alias}">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">绿植故事</label>
+                  <textarea class="form-control" id="plantStory" rows="5" placeholder="写下您与这棵绿植的故事...">${story}</textarea>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="shareStory" ${isShared ? 'checked' : ''}>
+                  <label class="form-check-label" for="shareStory">
+                    分享到商城故事墙（其他用户可以在绿色商城中看到您的故事）
+                  </label>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="savePlantEdit(${plantId})">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 移除已存在的模态框
+      const existingModal = document.getElementById('editPlantModal');
+      if (existingModal) existingModal.remove();
+
+      // 添加新模态框
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+      // 显示模态框
+      const modal = new bootstrap.Modal(document.getElementById('editPlantModal'));
+      modal.show();
+    }
+
+    // 保存绿植编辑
+    async function savePlantEdit(plantId) {
+      const alias = document.getElementById('plantAlias').value;
+      const story = document.getElementById('plantStory').value;
+      const isShared = document.getElementById('shareStory').checked;
+
+      try {
+        const res = await fetch(api.updatePlant, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ plant_id: plantId, alias, story, is_shared: isShared })
+        });
+
+        if (!res.ok) throw new Error(await res.text());
+
+        alert('绿植信息更新成功！');
+        bootstrap.Modal.getInstance(document.getElementById('editPlantModal')).hide();
+        loadPlants(); // 重新加载绿植列表
+
+      } catch (e) {
+        alert('保存失败：' + e.message);
+      }
+    }
+
+    // 查看绿植故事
+    function viewStory(plantName, story) {
+      alert(`${plantName}的故事：\n\n${story}`);
+    }
+
+    // 加载用户土壤
+    async function loadSoil() {
+      try {
+        const res = await fetch(api.mySoil);
+        const soil = await res.json();
+
+        const container = document.getElementById("soil-container");
+        if (soil.length === 0) {
+          container.innerHTML = '<div class="col-12 text-center text-muted"><i class="fas fa-mountain fa-2x mb-2"></i><div>您还没有土壤，快去商城购买吧！</div></div>';
+          return;
+        }
+
+        container.innerHTML = soil.map(soilItem => `
+          <div class="col-md-4">
+            <div class="soil-card card h-100">
+              <div class="card-body text-center">
+                <div class="soil-image mb-3" style="width: 80px; height: 80px; background: linear-gradient(45deg, #8B4513, #A0522D); border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center;">
+                  <i class="fas fa-mountain" style="color: white; font-size: 2rem;"></i>
+                </div>
+                <h6>${soilItem.name}</h6>
+                <p class="text-muted small mb-2">位置：${soilItem.location}</p>
+                <p class="text-muted small mb-2">面积：${soilItem.area}㎡</p>
+                <span class="badge bg-brown">${soilItem.status}</span>
+              </div>
+            </div>
+          </div>
+        `).join("");
+
+      } catch (e) {
+        console.warn("加载土壤失败:", e);
+        document.getElementById("soil-container").innerHTML = '<div class="col-12 text-center text-muted">加载失败，请稍后重试</div>';
+      }
+    }
+
+    // 退出登录
+    function logout() {
+      if (confirm('确定要退出登录吗？')) {
+        window.location.href = '/'; // 跳转到登录页
+      }
+    }
+
+    // 初始化
+    document.addEventListener("DOMContentLoaded", () => {
+      loadProfile();
+      loadPlants();
+      loadSoil();
+    });
+  </script>
+</body>
+</html>

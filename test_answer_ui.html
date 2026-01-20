@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试答案提交界面</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* 答案输入框样式优化 */
+        .answer-form .card { border-radius: 12px !important; box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important; }
+        .answer-form .card-body { padding: 12px !important; }
+        .answer-input:focus { box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.1) !important; border-color: #0d6efd !important; }
+        .answer-input::placeholder { color: #adb5bd; font-style: italic; opacity: 0.7; }
+        .answer-form .btn-primary { transition: all 0.2s ease; }
+        .answer-form .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(13, 110, 253, 0.3); }
+
+        /* 答案显示样式优化 */
+        .answer-item { transition: all 0.2s ease; border-radius: 8px !important; }
+        .answer-item:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important; border-color: #bbdefb !important; }
+        .answer-item .btn { transition: all 0.2s ease; }
+        .answer-item .btn:hover { transform: scale(1.05); }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f9f7fe; }
+        .card { border-radius: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); border: none; }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1>测试答案提交界面</h1>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>问题详情</h5>
+                    </div>
+                    <div class="card-body">
+                        <h6>测试问题标题</h6>
+                        <p class="text-muted">这是一个测试问题，用于验证答案提交功能。</p>
+                        <div class="mt-3">
+                            <span class="badge bg-primary">问答</span>
+                            <small class="text-muted ms-2">0 个答案</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>提交答案</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center mb-3" id="test-answer-toggle">
+                            <button class="btn btn-outline-primary btn-sm" onclick="testToggleAnswerForm()" id="test-answer-toggle-btn">
+                                <i class="fas fa-edit me-1"></i><span id="test-answer-toggle-text">写下你的答案</span>
+                            </button>
+                        </div>
+
+                        <!-- 回答问题 -->
+                        <div class="answer-form card border-light bg-light mt-2" id="test-answer-form" style="display: none;">
+                            <div class="card-body p-3">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-reply text-primary me-2"></i>
+                                        <small class="text-muted fw-semibold">写下你的答案</small>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="testToggleAnswerForm()" title="收起">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                                <div class="position-relative">
+                                    <textarea class="form-control answer-input border-0 shadow-sm"
+                                              id="test-answer-input"
+                                              rows="2"
+                                              placeholder="分享你的专业见解，帮助他人解决问题..."
+                                              maxlength="1000"
+                                              style="resize: none; background: white; border-radius: 8px; font-size: 14px; line-height: 1.4;"></textarea>
+                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                        <small class="text-muted">
+                                            <i class="fas fa-keyboard me-1"></i>
+                                            <span id="test-char-count">0</span>/1000
+                                        </small>
+                                        <button class="btn btn-primary btn-sm px-3 py-1" onclick="testSubmitAnswer()" style="border-radius: 20px; font-size: 13px;">
+                                            <i class="fas fa-paper-plane me-1"></i>提交答案
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>答案列表</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="test-answers-list">
+                            <p class="text-muted">暂无答案</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>调试日志</h5>
+                    </div>
+                    <div class="card-body">
+                        <pre id="debug-log" style="max-height: 300px; overflow-y: auto; background: #f8f9fa; padding: 10px;"></pre>
+                        <button onclick="clearLog()" class="btn btn-secondary btn-sm">清空日志</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 测试用的固定问题ID
+        const TEST_QUESTION_ID = 38; // 请根据实际情况修改
+
+        function log(message) {
+            const logEl = document.getElementById('debug-log');
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.textContent += `[${timestamp}] ${message}\n`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLog() {
+            document.getElementById('debug-log').textContent = '';
+        }
+
+        // 检查敏感词函数
+        function checkSensitiveWords(content) {
+            return []; // 测试时不检查敏感词
+        }
+
+        // 切换答案区域显示/隐藏（测试页面简化版）
+        async function testToggleAnswersSection() {
+            // 测试页面没有单独的答案区域切换，直接加载答案
+            await loadTestAnswers();
+        }
+
+        // 切换答案表单显示/隐藏
+        function testToggleAnswerForm() {
+            const form = document.getElementById('test-answer-form');
+            const toggleBtn = document.getElementById('test-answer-toggle-btn');
+            const toggleText = document.getElementById('test-answer-toggle-text');
+
+            if (form.style.display === 'none') {
+                // 展开表单
+                form.style.display = 'block';
+                toggleBtn.className = 'btn btn-outline-secondary btn-sm';
+                toggleBtn.innerHTML = '<i class="fas fa-chevron-up me-1"></i><span id="test-answer-toggle-text">收起回答</span>';
+                // 聚焦到输入框
+                setTimeout(() => {
+                    const input = document.getElementById('test-answer-input');
+                    if (input) input.focus();
+                }, 100);
+            } else {
+                // 收起表单
+                form.style.display = 'none';
+                toggleBtn.className = 'btn btn-outline-primary btn-sm';
+                toggleBtn.innerHTML = '<i class="fas fa-edit me-1"></i><span id="test-answer-toggle-text">写下你的答案</span>';
+            }
+        }
+
+        // 提交答案测试
+        async function testSubmitAnswer() {
+            const input = document.getElementById('test-answer-input');
+            const content = input.value.trim();
+
+            if (!content) {
+                alert('请输入答案内容');
+                return;
+            }
+
+            log('开始提交答案，问题ID: ' + TEST_QUESTION_ID + ', 内容长度: ' + content.length);
+
+            // 检查敏感词
+            const foundSensitive = checkSensitiveWords(content);
+            if (foundSensitive.length > 0) {
+                const confirmMsg = `发现敏感词：${foundSensitive.join('、')}\n确定要提交吗？`;
+                if (!confirm(confirmMsg)) {
+                    return;
+                }
+            }
+
+            try {
+                const res = await fetch(`/api/qa/questions/${TEST_QUESTION_ID}/answer/`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    credentials: 'same-origin',
+                    body: JSON.stringify({content})
+                });
+
+                log('提交答案响应状态: ' + res.status);
+                if (!res.ok) {
+                    const errorText = await res.text();
+                    log('提交答案失败，错误信息: ' + errorText);
+                    throw new Error(errorText);
+                }
+
+                const data = await res.json();
+                log('提交答案成功，响应数据: ' + JSON.stringify(data, null, 2));
+                alert(data.message);
+
+                // 清空输入框
+                input.value = '';
+                // 重置字符计数
+                const charCountEl = document.getElementById('test-char-count');
+                if (charCountEl) charCountEl.textContent = '0';
+
+                // 收起答案表单
+                testToggleAnswerForm();
+
+                // 重新加载答案列表
+                await loadTestAnswers();
+
+            } catch (e) {
+                log('提交答案异常: ' + e.message);
+                alert('提交答案失败：' + e.message);
+            }
+        }
+
+        // 加载答案列表测试
+        async function loadTestAnswers() {
+            try {
+                log('开始加载答案列表，问题ID: ' + TEST_QUESTION_ID);
+                const res = await fetch(`/api/qa/questions/${TEST_QUESTION_ID}/answers/`);
+                log('加载答案响应状态: ' + res.status);
+                if (!res.ok) throw new Error(await res.text());
+
+                const answers = await res.json();
+                log('获取到答案数量: ' + answers.length);
+
+                const container = document.getElementById('test-answers-list');
+
+                if (answers.length === 0) {
+                    container.innerHTML = '<p class="text-muted">暂无答案</p>';
+                    return;
+                }
+
+                container.innerHTML = answers.map(answer => `
+                    <div class="answer-item border rounded p-2 mb-2" style="background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%); border-color: #e3f2fd;">
+                        <div class="d-flex align-items-start mb-1">
+                            <img src="${answer.avatar || 'https://via.placeholder.com/28x28/e8f4f8/4a90e2?text=' + answer.author.charAt(0)}"
+                                 class="rounded-circle me-2 border border-light" style="width: 28px; height: 28px; object-fit: cover;" alt="头像">
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <div class="d-flex align-items-center">
+                                        <strong class="text-dark" style="font-size: 13px; font-weight: 600;">${answer.author}</strong>
+                                        <small class="text-muted ms-2" style="font-size: 11px;">${answer.time}</small>
+                                        ${answer.is_accepted ? '<span class="badge bg-success ms-2" style="font-size: 10px; padding: 2px 6px;"><i class="fas fa-check-circle me-1"></i>已采纳</span>' : ''}
+                                        ${answer.status === 'pending' ? '<span class="badge bg-warning ms-2" style="font-size: 10px; padding: 2px 6px;">审核中</span>' : ''}
+                                    </div>
+                                    <button class="btn btn-sm" onclick="testLikeAnswer(${answer.id})" style="background: linear-gradient(135deg, #007bff 0%, #6610f2 100%); color: white; border: none; padding: 2px 8px; font-size: 11px; border-radius: 12px;">
+                                        <i class="fas fa-thumbs-up me-1"></i><span>${answer.likes}</span>
+                                    </button>
+                                </div>
+                                <p class="mb-1" style="font-size: 13px; line-height: 1.4; color: #495057;">${answer.content}</p>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (e) {
+                log('加载答案失败: ' + e.message);
+                document.getElementById('test-answers-list').innerHTML = '<p class="text-danger">加载答案失败</p>';
+            }
+        }
+
+        // 点赞答案测试
+        async function testLikeAnswer(answerId) {
+            try {
+                log('点赞答案ID: ' + answerId);
+                const res = await fetch(`/api/qa/answers/${answerId}/like/`, {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+
+                const data = await res.json();
+                log('点赞成功，新点赞数: ' + data.likes);
+                alert('点赞成功！');
+
+                // 重新加载答案列表
+                await loadTestAnswers();
+
+            } catch (e) {
+                log('点赞失败: ' + e.message);
+                alert('点赞失败：' + e.message);
+            }
+        }
+
+        // 字符计数
+        document.getElementById('test-answer-input').addEventListener('input', function(e) {
+            const countEl = document.getElementById('test-char-count');
+            countEl.textContent = e.target.value.length;
+        });
+
+        // 页面加载时加载答案
+        document.addEventListener('DOMContentLoaded', function() {
+            log('测试页面加载完成');
+            loadTestAnswers();
+        });
+    </script>
+</body>
+</html>

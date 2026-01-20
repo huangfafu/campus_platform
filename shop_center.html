@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>绿色商城 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body{background:#f9f7fe;font-family:'Segoe UI',Tahoma,Verdana,sans-serif;}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
+    .product-card{transition:transform .15s,box-shadow .15s;}
+    .product-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.1);}
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-3">
+    <div class="container">
+      <a class="navbar-brand" href="student_dashboard.html">校园小窝</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="student_dashboard.html">首页</a></li>
+          <li class="nav-item"><a class="nav-link" href="dynamic_circle.html">动态圈</a></li>
+          <li class="nav-item"><a class="nav-link" href="qa_center.html">问答</a></li>
+          <li class="nav-item"><a class="nav-link" href="lost_found.html">失物招领</a></li>
+          <li class="nav-item"><a class="nav-link" href="resources_center.html">学习资料</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <select id="filter-cat" class="form-select form-select-sm d-inline-block w-auto me-1">
+              <option value="">全部分类</option>
+            </select>
+            <select id="filter-order" class="form-select form-select-sm d-inline-block w-auto">
+              <option value="default">默认排序</option>
+              <option value="price_asc">价格从低到高</option>
+              <option value="price_desc">价格从高到低</option>
+            </select>
+          </div>
+          <div class="text-muted small">我的虚拟币：<span id="my-coin">--</span> <i class="fas fa-coins"></i></div>
+        </div>
+        <div class="row g-3" id="product-list"></div>
+      </div>
+      <div class="col-lg-3">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="mb-2">兑换说明</h6>
+            <p class="small text-muted mb-0">绿色商城用于兑换校园绿色公益相关权益，成功兑换后请按提示前往指定地点/时间核销。</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <h6 class="mb-2">我的订单</h6>
+            <ul class="list-group list-group-flush" id="order-list"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const api = {
+      products: "/api/shop/items/",
+      orders: "/api/shop/orders/",
+      buy: "/api/shop/buy/",
+      profile: "/api/profile/",
+    };
+
+    let allProducts=[];
+
+    const renderProducts=(list=[])=>{
+      const box=document.getElementById("product-list");
+      if(!list.length){box.innerHTML='<div class="text-muted small">暂无商品</div>';return;}
+      box.innerHTML=list.map(p=>`
+        <div class="col-md-4">
+          <div class="card product-card h-100">
+            <div class="card-body d-flex flex-column">
+              <h6 class="mb-1">${p.name}</h6>
+              <p class="small text-muted flex-grow-1">${p.desc||''}</p>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="text-danger fw-bold">${p.price} <i class="fas fa-coins"></i></span>
+                <button class="btn btn-sm btn-success" data-id="${p.id}">兑换</button>
+              </div>
+            </div>
+          </div>
+        </div>`).join("");
+      document.querySelectorAll('[data-id]').forEach(btn=>{
+        btn.addEventListener("click",()=>buyProduct(btn.getAttribute("data-id")));
+      });
+    };
+
+    const renderOrders=(list=[])=>{
+      const box=document.getElementById("order-list");
+      if(!list.length){box.innerHTML='<li class="list-group-item small text-muted">暂无订单</li>';return;}
+      box.innerHTML=list.map(o=>`
+        <li class="list-group-item small d-flex justify-content-between">
+          <span>${o.product_name}</span>
+          <span class="text-muted">${o.status_name}</span>
+        </li>`).join("");
+    };
+
+    async function loadAll(){
+      try{
+        const [pRes,oRes,proRes]=await Promise.all([
+          fetch(api.products),
+          fetch(api.orders),
+          fetch(api.profile)
+        ]);
+        allProducts=await pRes.json().catch(()=>[]);
+        const orders=await oRes.json().catch(()=>[]);
+        const profile=await proRes.json().catch(()=>({}));
+        document.getElementById("my-coin").textContent=profile.coin??'--';
+        renderProducts(allProducts);
+        renderOrders(orders);
+        // 分类
+        const cats=[...new Set(allProducts.map(p=>p.category).filter(Boolean))];
+        document.getElementById("filter-cat").innerHTML='<option value="">全部分类</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join("");
+      }catch(e){console.warn(e);}
+    }
+
+    async function buyProduct(id){
+      if(!confirm("确认兑换该商品？")) return;
+      try{
+        const res=await fetch(api.buy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_id:id})});
+        if(!res.ok) throw new Error(await res.text());
+        alert("兑换成功");
+        loadAll();
+      }catch(e){alert("兑换失败："+e.message);}
+    }
+
+    document.getElementById("filter-cat").addEventListener("change",()=>{
+      const c=document.getElementById("filter-cat").value;
+      const order=document.getElementById("filter-order").value;
+      let list=[...allProducts];
+      if(c) list=list.filter(p=>p.category===c);
+      if(order==="price_asc") list.sort((a,b)=>a.price-b.price);
+      if(order==="price_desc") list.sort((a,b)=>b.price-a.price);
+      renderProducts(list);
+    });
+
+    document.getElementById("filter-order").addEventListener("change",()=>{
+      document.getElementById("filter-cat").dispatchEvent(new Event("change"));
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
+
+

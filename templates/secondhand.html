@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>跳蚤市场 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:#555;}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
+    .product-card{transition:transform .15s,box-shadow .15s;}
+    .product-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.1);}
+  </style>
+</head>
+<body>
+  {% include "partials/nav.html" %}
+
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="mb-0"><i class="fa-solid fa-recycle me-2"></i>二手列表</h5>
+          <button id="toggle-post" class="btn btn-outline-primary btn-sm">我要发布</button>
+        </div>
+
+        <div id="post-box" class="card mb-3" style="display:none;">
+          <div class="card-body">
+            <h5 class="mb-3"><i class="fa-solid fa-plus me-2"></i>发布二手物品</h5>
+            <div class="row g-2 mb-2">
+              <div class="col-md-6"><input id="item-title" class="form-control" placeholder="标题，如：二手考研资料"></div>
+              <div class="col-md-3"><input id="item-price" class="form-control" placeholder="价格（元）" type="number" min="0"></div>
+              <div class="col-md-3"><input id="item-contact" class="form-control" placeholder="联系方式"></div>
+            </div>
+            <textarea id="item-desc" class="form-control mb-2" rows="3" placeholder="描述成色、交易地点等"></textarea>
+            <div class="d-flex justify-content-end">
+              <button id="btn-post" class="btn btn-primary btn-sm">发布</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="item-list" class="row g-3"></div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="mb-2">筛选</h6>
+            <input id="filter-key" class="form-control form-control-sm mb-2" placeholder="搜索标题/描述">
+            <select id="filter-order" class="form-select form-select-sm">
+              <option value="latest">最新发布</option>
+              <option value="price_asc">价格从低到高</option>
+              <option value="price_desc">价格从高到低</option>
+            </select>
+            <button id="btn-filter" class="btn btn-outline-secondary btn-sm w-100 mt-2">应用筛选</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <h6 class="mb-2">交易提醒</h6>
+            <ul class="small text-muted mb-0">
+              <li>校内面交优先，确认物品与描述一致再付款。</li>
+              <li>保留双方联系方式与记录，谨防诈骗。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const api = {
+      list: "/api/secondhand/",
+      create: "/api/secondhand/create/",
+    };
+
+    let allItems = [];
+
+    const renderList = (list=[]) => {
+      const box = document.getElementById("item-list");
+      if(!list.length){box.innerHTML='<div class="text-muted small">暂无二手发布</div>';return;}
+      box.innerHTML = list.map(i=>`
+        <div class="col-md-6">
+          <div class="card product-card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between mb-1">
+                <strong>${i.title}</strong>
+                <span class="text-danger fw-bold">${i.price} 元</span>
+              </div>
+              <p class="small text-muted mb-1">${i.desc||''}</p>
+              <div class="d-flex justify-content-between align-items-center small text-muted">
+                <span>联系方式：${i.contact||'未留'}</span>
+                <span>${i.time||''}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    async function loadAll(){
+      try{
+        const res = await fetch(api.list);
+        allItems = await res.json().catch(()=>[]);
+        renderList(allItems);
+      }catch(e){console.warn(e);}
+    }
+
+    document.getElementById("btn-post").addEventListener("click", async () => {
+      const title = document.getElementById("item-title").value.trim();
+      const price = Number(document.getElementById("item-price").value);
+      const contact = document.getElementById("item-contact").value.trim();
+      const desc = document.getElementById("item-desc").value.trim();
+      if(!title || Number.isNaN(price)) return alert("请填写标题和价格");
+      try{
+        const res = await fetch(api.create, {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({title, price, contact, desc})
+        });
+        if(!res.ok) throw new Error(await res.text());
+        document.getElementById("item-title").value = "";
+        document.getElementById("item-price").value = "";
+        document.getElementById("item-contact").value = "";
+        document.getElementById("item-desc").value = "";
+        loadAll();
+      }catch(e){alert("发布失败："+e.message);}
+    });
+
+    document.getElementById("btn-filter").addEventListener("click", () => {
+      const k = document.getElementById("filter-key").value.trim();
+      const order = document.getElementById("filter-order").value;
+      let list = [...allItems];
+      if(k) list = list.filter(i => (i.title||"").includes(k) || (i.desc||"").includes(k));
+      if(order === "price_asc") list.sort((a,b)=>Number(a.price||0)-Number(b.price||0));
+      if(order === "price_desc") list.sort((a,b)=>Number(b.price||0)-Number(a.price||0));
+      renderList(list);
+    });
+
+    // 切换发布区域：默认隐藏，导航用于浏览；带 ?action=post 显示发布
+    const postBox = document.getElementById("post-box");
+    const toggleBtn = document.getElementById("toggle-post");
+    function showPostBox(show){
+      postBox.style.display = show ? "block" : "none";
+      toggleBtn.textContent = show ? "收起发布" : "我要发布";
+      if(show) postBox.scrollIntoView({behavior:"smooth", block:"start"});
+    }
+    toggleBtn.addEventListener("click", ()=>{
+      const isOpen = postBox.style.display !== "none";
+      showPostBox(!isOpen);
+    });
+    const params = new URLSearchParams(window.location.search);
+    if(params.get("action")==="post") showPostBox(true);
+    else showPostBox(false);
+
+    loadAll();
+  </script>
+</body>
+</html>
+

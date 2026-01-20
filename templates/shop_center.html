@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>绿色商城 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:#555;}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
+    .product-card{transition:transform .15s,box-shadow .15s;}
+    .product-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.1);}
+    .story-card{transition:transform .15s,box-shadow .15s;border-left:4px solid #28a745;}
+    .story-card:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.1);}
+  </style>
+</head>
+<body>
+  {% include "partials/nav.html" %}
+
+  <div class="container">
+    <!-- 上方区域：绿植故事墙(左侧)和商品列表(右侧) -->
+    <div class="row g-3 mb-4">
+      <!-- 绿植故事墙 - 左侧 -->
+      <div class="col-lg-5">
+        <div class="card h-100">
+          <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="fas fa-book-open me-2"></i>绿植故事墙</h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-3">用户们与绿植的故事</p>
+            <div class="row g-2" id="stories-container">
+              <!-- 动态加载故事 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 商品列表 - 右侧 -->
+      <div class="col-lg-7">
+        <div class="card h-100">
+          <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center">
+              <h5 class="mb-0"><i class="fas fa-shopping-bag me-2"></i>绿色商城</h5>
+              <div class="text-muted small">虚拟币：<span id="my-coin">--</span> <i class="fas fa-coins"></i></div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <select id="filter-cat" class="form-select form-select-sm d-inline-block w-auto me-1">
+                  <option value="">全部分类</option>
+                </select>
+                <select id="filter-order" class="form-select form-select-sm d-inline-block w-auto">
+                  <option value="default">默认排序</option>
+                  <option value="price_asc">价格从低到高</option>
+                  <option value="price_desc">价格从高到低</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-3" id="product-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下方：兑换说明和我的订单 -->
+    <div class="row">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-8">
+                <h6 class="mb-2">兑换说明</h6>
+                <p class="small text-muted mb-0">绿色商城用于兑换校园绿色公益相关权益，成功兑换后请按提示前往指定地点/时间核销。</p>
+              </div>
+              <div class="col-md-4">
+                <h6 class="mb-2">我的订单</h6>
+                <ul class="list-group list-group-flush" id="order-list"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const api = {
+      products: "/api/shop/items/",
+      orders: "/api/shop/orders/",
+      buy: "/api/shop/buy/",
+      profile: "/api/profile/",
+      plantStories: "/api/plant-stories/",
+    };
+
+    let allProducts=[];
+
+    const renderProducts=(list=[])=>{
+      const box=document.getElementById("product-list");
+      if(!list.length){box.innerHTML='<div class="text-muted small">暂无商品</div>';return;}
+      box.innerHTML=list.map(p=>`
+        <div class="col-md-4">
+          <div class="card product-card h-100">
+            <div class="card-body d-flex flex-column">
+              <h6 class="mb-1">${p.name}</h6>
+              <p class="small text-muted flex-grow-1">${p.desc||''}</p>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="text-danger fw-bold">${p.price} <i class="fas fa-coins"></i></span>
+                <button class="btn btn-sm btn-success" data-id="${p.id}">兑换</button>
+              </div>
+            </div>
+          </div>
+        </div>`).join("");
+      document.querySelectorAll('[data-id]').forEach(btn=>{
+        btn.addEventListener("click",()=>buyProduct(btn.getAttribute("data-id")));
+      });
+    };
+
+    const renderOrders=(list=[])=>{
+      const box=document.getElementById("order-list");
+      if(!list.length){box.innerHTML='<li class="list-group-item small text-muted">暂无订单</li>';return;}
+      box.innerHTML=list.map(o=>`
+        <li class="list-group-item small d-flex justify-content-between">
+          <span>${o.product_name}</span>
+          <span class="text-muted">${o.status_name}</span>
+        </li>`).join("");
+    };
+
+    const renderStories=(stories=[])=>{
+      const box=document.getElementById("stories-container");
+      if(!stories.length){
+        box.innerHTML='<div class="col-12 text-center text-muted"><i class="fas fa-book fa-2x mb-2"></i><div>暂无故事，快去"我的"页面为您的绿植写故事吧！</div></div>';
+        return;
+      }
+      box.innerHTML=stories.slice(0, 6).map(story=>`  // 只显示前6个故事，节省空间
+        <div class="col-12">
+          <div class="card story-card mb-2">
+            <div class="card-body p-2">
+              <div class="d-flex align-items-center mb-1">
+                <img src="${story.user_avatar || 'https://via.placeholder.com/30x30/ffb6c1/ffffff?text=用户'}" class="rounded-circle me-2" style="width: 30px; height: 30px; object-fit: cover;">
+                <div class="flex-grow-1">
+                  <small class="fw-bold">${story.user_name}</small>
+                  <small class="text-muted ms-1">${story.plant_date}</small>
+                </div>
+                <span class="badge bg-${story.status === '健康' ? 'success' : story.status === '茁壮' ? 'info' : 'warning'} small">${story.status}</span>
+              </div>
+              <div class="d-flex">
+                <img src="${story.plant_image}" class="rounded me-2" style="width: 60px; height: 60px; object-fit: cover;" alt="${story.plant_name}">
+                <div class="flex-grow-1">
+                  <small class="text-success fw-bold">${story.plant_alias || story.plant_name}</small>
+                  <p class="text-muted small mb-0" style="line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${story.story}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`).join("");
+    };
+
+    async function loadAll(){
+      try{
+        const [pRes,oRes,proRes,sRes]=await Promise.all([
+          fetch(api.products),
+          fetch(api.orders),
+          fetch(api.profile),
+          fetch(api.plantStories)
+        ]);
+        allProducts=await pRes.json().catch(()=>[]);
+        const orders=await oRes.json().catch(()=>[]);
+        const profile=await proRes.json().catch(()=>({}));
+        const stories=await sRes.json().catch(()=>[]);
+        document.getElementById("my-coin").textContent=profile.coin??'--';
+        renderProducts(allProducts);
+        renderOrders(orders);
+        renderStories(stories);
+        const cats=[...new Set(allProducts.map(p=>p.category).filter(Boolean))];
+        document.getElementById("filter-cat").innerHTML='<option value="">全部分类</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join("");
+      }catch(e){console.warn(e);}
+    }
+
+    async function buyProduct(id){
+      if(!confirm("确认兑换该商品？")) return;
+      try{
+        const res=await fetch(api.buy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_id:id})});
+        if(!res.ok) throw new Error(await res.text());
+        alert("兑换成功");
+
+        // 触发全局虚拟币更新事件（购买会消耗虚拟币）
+        if (typeof window.triggerCoinUpdate === 'function') {
+          window.triggerCoinUpdate({ source: 'product_purchase', productId: id });
+        }
+
+        loadAll();
+      }catch(e){alert("兑换失败："+e.message);}
+    }
+
+    document.getElementById("filter-cat").addEventListener("change",()=>{
+      const c=document.getElementById("filter-cat").value;
+      const order=document.getElementById("filter-order").value;
+      let list=[...allProducts];
+      if(c) list=list.filter(p=>p.category===c);
+      if(order==="price_asc") list.sort((a,b)=>a.price-b.price);
+      if(order==="price_desc") list.sort((a,b)=>b.price-a.price);
+      renderProducts(list);
+    });
+
+    document.getElementById("filter-order").addEventListener("change",()=>{
+      document.getElementById("filter-cat").dispatchEvent(new Event("change"));
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
+

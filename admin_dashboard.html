@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理员控制台 - 校园综合服务平台</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    :root {
+      --primary: #2b6cb0;
+      --primary-dark: #245a94;
+      --muted: #6b7280;
+      --card-shadow: 0 8px 22px rgba(0,0,0,0.08);
+      --radius: 14px;
+    }
+    body { background:#f5f7fb; color:#1f2933; }
+    .navbar-brand { font-weight:700; letter-spacing:0.5px; }
+    .sidebar {
+      min-height: 100vh;
+      background: #0f172a;
+      color: #cbd5e1;
+      padding: 18px 12px;
+    }
+    .sidebar .nav-link {
+      color: #cbd5e1;
+      border-radius: 10px;
+      margin: 4px 0;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sidebar .nav-link.active,
+    .sidebar .nav-link:hover {
+      background: rgba(59,130,246,0.15);
+      color: #fff;
+    }
+    .content {
+      padding: 20px 24px;
+    }
+    .card {
+      border: none;
+      border-radius: var(--radius);
+      box-shadow: var(--card-shadow);
+    }
+    .stat-card .icon {
+      width: 46px; height: 46px; border-radius: 12px;
+      display: grid; place-items: center; color: #fff;
+    }
+    .table thead { background:#f8fafc; }
+    .badge-soft { background: rgba(43,108,176,0.1); color: var(--primary); }
+    .section-title { font-weight:700; font-size:18px; }
+    .btn-gradient {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; border: none;
+    }
+    .btn-gradient:hover { opacity: 0.92; color: #fff; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-light bg-white shadow-sm px-3">
+    <a class="navbar-brand d-flex align-items-center" href="#">
+      <i class="fa-solid fa-school-flag me-2 text-primary"></i> 校园综合服务平台 · 管理员
+    </a>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-muted small">admin@campus</span>
+      <button class="btn btn-outline-secondary btn-sm">退出登录</button>
+    </div>
+  </nav>
+
+  <div class="d-flex">
+    <aside class="sidebar">
+      <div class="text-uppercase text-muted small px-2 mb-2">导航</div>
+      <a class="nav-link active" href="#"><i class="fa-solid fa-chart-pie"></i> 数据看板</a>
+      <a class="nav-link" href="#"><i class="fa-solid fa-users-gear"></i> 用户管理</a>
+      <a class="nav-link" href="#"><i class="fa-solid fa-shield-halved"></i> 权限分配</a>
+      <a class="nav-link" href="#"><i class="fa-solid fa-clipboard-check"></i> 内容审核</a>
+      <a class="nav-link" href="#"><i class="fa-solid fa-bullhorn"></i> 公告发布</a>
+      <a class="nav-link" href="#"><i class="fa-solid fa-store"></i> 商店上/下架</a>
+    </aside>
+
+    <main class="content flex-fill">
+      <!-- 数据看板 -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <div class="card stat-card p-3">
+            <div class="d-flex align-items-center">
+              <div class="icon me-3" style="background:#60a5fa;"><i class="fa-solid fa-users"></i></div>
+              <div>
+                <div class="text-muted small">总用户</div>
+                <div class="fs-4 fw-bold" id="stat-users">1,284</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card p-3">
+            <div class="d-flex align-items-center">
+              <div class="icon me-3" style="background:#34d399;"><i class="fa-solid fa-circle-check"></i></div>
+              <div>
+                <div class="text-muted small">待审核内容</div>
+                <div class="fs-4 fw-bold" id="stat-pending">18</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card p-3">
+            <div class="d-flex align-items-center">
+              <div class="icon me-3" style="background:#fbbf24;"><i class="fa-solid fa-bullhorn"></i></div>
+              <div>
+                <div class="text-muted small">公告草稿</div>
+                <div class="fs-4 fw-bold" id="stat-drafts">5</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card stat-card p-3">
+            <div class="d-flex align-items-center">
+              <div class="icon me-3" style="background:#fb7185;"><i class="fa-solid fa-store"></i></div>
+              <div>
+                <div class="text-muted small">上架商品</div>
+                <div class="fs-4 fw-bold" id="stat-products">42</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 用户管理 & 权限分配 -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="section-title">用户管理 / 权限</div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-outline-primary" id="btn-sync-users"><i class="fa-solid fa-rotate"></i> 同步</button>
+              <button class="btn btn-sm btn-gradient" id="btn-add-user"><i class="fa-solid fa-user-plus"></i> 新增用户</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead>
+                <tr>
+                  <th>用户</th><th>角色</th><th>状态</th><th>最近登录</th><th class="text-end">操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-table">
+                <tr>
+                  <td>张三</td>
+                  <td><span class="badge text-bg-primary">学生</span></td>
+                  <td><span class="badge text-bg-success">正常</span></td>
+                  <td>2025-01-05 14:20</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary">权限</button>
+                    <button class="btn btn-sm btn-outline-danger">禁用</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>李老师</td>
+                  <td><span class="badge text-bg-info">教师</span></td>
+                  <td><span class="badge text-bg-success">正常</span></td>
+                  <td>2025-01-06 09:10</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary">权限</button>
+                    <button class="btn btn-sm btn-outline-danger">禁用</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>系统管理员</td>
+                  <td><span class="badge text-bg-dark">管理员</span></td>
+                  <td><span class="badge text-bg-success">正常</span></td>
+                  <td>2025-01-06 08:00</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary">权限</button>
+                    <button class="btn btn-sm btn-outline-danger">禁用</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 内容审核 -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="section-title">内容审核</div>
+            <button class="btn btn-sm btn-outline-primary" id="btn-refresh-review"><i class="fa-solid fa-rotate"></i> 刷新</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead>
+                <tr>
+                  <th>类型</th><th>标题/摘要</th><th>提交人</th><th>提交时间</th><th class="text-end">操作</th>
+                </tr>
+              </thead>
+              <tbody id="review-table">
+                <tr>
+                  <td><span class="badge text-bg-warning">动态</span></td>
+                  <td>失物招领：校园卡</td>
+                  <td>王五</td>
+                  <td>2025-01-06 10:12</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-success">通过</button>
+                    <button class="btn btn-sm btn-danger">驳回</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span class="badge text-bg-info">资料</span></td>
+                  <td>高数笔记分享</td>
+                  <td>李学长</td>
+                  <td>2025-01-05 19:45</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-success">通过</button>
+                    <button class="btn btn-sm btn-danger">驳回</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 公告发布 & 商店管理 -->
+      <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="section-title">公告发布</div>
+                <button class="btn btn-sm btn-gradient" id="btn-publish"><i class="fa-solid fa-paper-plane"></i> 发布</button>
+              </div>
+              <div class="mb-2">
+                <input id="notice-title" class="form-control mb-2" placeholder="公告标题">
+                <textarea id="notice-content" class="form-control" rows="5" placeholder="公告内容..."></textarea>
+              </div>
+              <div class="d-flex justify-content-between align-items-center small text-muted">
+                <span>支持 Markdown / 纯文本</span>
+                <span id="notice-count">0/500</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="section-title">商店上/下架</div>
+                <button class="btn btn-sm btn-outline-primary" id="btn-sync-products"><i class="fa-solid fa-rotate"></i> 同步</button>
+              </div>
+              <div class="table-responsive">
+                <table class="table align-middle">
+                  <thead>
+                    <tr><th>商品</th><th>价格</th><th>状态</th><th class="text-end">操作</th></tr>
+                  </thead>
+                  <tbody id="product-table">
+                    <tr>
+                      <td>樱花树命名权</td>
+                      <td>500</td>
+                      <td><span class="badge text-bg-success">上架</span></td>
+                      <td class="text-end">
+                        <button class="btn btn-sm btn-outline-danger">下架</button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>班级友谊林</td>
+                      <td>1000</td>
+                      <td><span class="badge text-bg-danger">下架</span></td>
+                      <td class="text-end">
+                        <button class="btn btn-sm btn-outline-success">上架</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // 接口占位，可替换为真实后端
+    const api = {
+      stats: "/api/admin/stats/",
+      users: "/api/admin/users/",
+      review: "/api/admin/review/",
+      publishNotice: "/api/admin/notices/",
+      products: "/api/admin/products/",
+    };
+
+    // 示例：公告字数计数
+    const noticeContent = document.getElementById("notice-content");
+    const noticeCount = document.getElementById("notice-count");
+    noticeContent.addEventListener("input", () => {
+      const len = noticeContent.value.length;
+      noticeCount.textContent = `${len}/500`;
+      if (len > 500) noticeContent.value = noticeContent.value.slice(0, 500);
+    });
+
+    // 示例：发布公告
+    document.getElementById("btn-publish").addEventListener("click", async () => {
+      const title = document.getElementById("notice-title").value.trim();
+      const content = noticeContent.value.trim();
+      if (!title || !content) return alert("请填写标题和内容");
+      try {
+        const res = await fetch(api.publishNotice, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ title, content })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        alert("发布成功");
+      } catch (e) {
+        alert("发布失败: " + e.message);
+      }
+    });
+
+    // 其余接口调用可按需补充：fetch stats/users/review/products...
+  </script>
+</body>
+</html>
+

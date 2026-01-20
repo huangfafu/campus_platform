@@ -1,0 +1,180 @@
+<style>
+  .shared-wrap { padding-top: 20px; }
+  .shared-header {
+    background: linear-gradient(135deg, #ffb6c1, #add8e6);
+    border-radius: 20px;
+    padding: 15px 25px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  .shared-nav-link {
+    color: #555 !important;
+    font-weight: 500;
+    margin: 0 10px;
+    border-radius: 10px;
+    transition: all 0.3s;
+    text-decoration: none;
+  }
+  .shared-nav-link:hover {
+    background-color: rgba(255,255,255,0.5);
+    transform: translateY(-2px);
+  }
+  .shared-nav-link.active {
+    background-color: rgba(255,255,255,0.5);
+  }
+  .shared-header h1 {
+    color: #555;
+    font-weight: 400;
+    margin: 0;
+    font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 24px;
+    letter-spacing: 0;
+  }
+  .shared-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .shared-coin {
+    background: rgba(255,255,255,0.7);
+    padding: 5px 12px;
+    border-radius: 15px;
+    font-weight: bold;
+    color: #555;
+  }
+  .shared-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid white;
+    object-fit: cover;
+  }
+
+</style>
+
+<div class="container shared-wrap">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-center shared-header">
+    <div class="d-flex align-items-center mb-3 mb-md-0">
+      <h1 class="h4 mb-0 d-none d-md-block" style="color:#555;">校园综合服务平台</h1>
+    </div>
+    <nav class="nav mb-3 mb-md-0">
+      <a class="shared-nav-link{% if request.path == '/student/dashboard/' %} active{% endif %}" href="/student/dashboard/"><i class="fas fa-home me-1"></i>首页</a>
+      <a class="shared-nav-link{% if request.path == '/circle/' %} active{% endif %}" href="/circle/"><i class="fas fa-stream me-1"></i>动态圈</a>
+      <a class="shared-nav-link{% if request.path == '/qa/' %} active{% endif %}" href="/qa/"><i class="fas fa-question-circle me-1"></i>问答/兼职</a>
+      <a class="shared-nav-link{% if request.path == '/lostfound/' %} active{% endif %}" href="/lostfound/"><i class="fas fa-search me-1"></i>失物招领</a>
+      <a class="shared-nav-link{% if request.path == '/resources/' %} active{% endif %}" href="/resources/"><i class="fas fa-book me-1"></i>学习资料</a>
+      <a class="shared-nav-link{% if request.path == '/secondhand/' %} active{% endif %}" href="/secondhand/"><i class="fas fa-recycle me-1"></i>跳蚤市场</a>
+      <a class="shared-nav-link{% if request.path == '/shop/' %} active{% endif %}" href="/shop/"><i class="fas fa-shopping-bag me-1"></i>绿色商城</a>
+      <a class="shared-nav-link{% if request.path == '/my/' %} active{% endif %}" href="/my/"><i class="fas fa-user me-1"></i>我的</a>
+    </nav>
+    <div class="shared-user">
+      <span class="shared-coin"><i class="fas fa-coins me-1"></i><span id="nav-coin">--</span></span>
+      <img id="nav-avatar" src="https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户" class="shared-avatar" alt="avatar">
+    </div>
+  </div>
+</div>
+
+<script>
+// 全局导航栏更新函数
+window.updateNavbar = function() {
+  console.log('Global updateNavbar called - updating navigation bar avatar and coin');
+  console.log('Current location:', window.location.pathname);
+
+  fetch('/api/profile/')
+    .then(r => {
+      console.log('Profile API response status:', r.status);
+      if (!r.ok) {
+        throw new Error(`Profile API failed: ${r.status}`);
+      }
+      return r.json();
+    })
+    .then(profile => {
+      console.log('Profile data received:', profile);
+      const navCoin = document.getElementById("nav-coin");
+      const navAvatar = document.getElementById("nav-avatar");
+
+      console.log('nav-coin element:', navCoin);
+      console.log('nav-avatar element:', navAvatar);
+
+      if (navCoin) {
+        navCoin.textContent = profile.coin || "--";
+        console.log('✅ Updated coin to:', profile.coin);
+      } else {
+        console.warn('❌ nav-coin element not found');
+      }
+
+      if (navAvatar) {
+        navAvatar.src = profile.avatar || "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+        console.log('✅ Updated avatar to:', profile.avatar);
+      } else {
+        console.warn('❌ nav-avatar element not found');
+      }
+    })
+    .catch(e => {
+      console.warn('❌ Failed to update navbar:', e);
+      // 如果API调用失败，设置默认值
+      const navCoin = document.getElementById("nav-coin");
+      const navAvatar = document.getElementById("nav-avatar");
+      if (navCoin) navCoin.textContent = "--";
+      if (navAvatar) navAvatar.src = "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+    });
+};
+
+// 标记导航栏已加载
+window.navbarLoaded = true;
+console.log('Navigation bar script loaded');
+
+// 页面加载完成后更新导航栏
+document.addEventListener('DOMContentLoaded', function() {
+  console.log('Navigation bar DOM loaded, waiting for full page load...');
+
+  // 延迟执行，确保页面完全加载
+  setTimeout(function() {
+    console.log('Initializing updateNavbar after delay');
+    window.updateNavbar();
+  }, 100);
+});
+
+// 定期更新导航栏（每30秒）
+setInterval(function() {
+  console.log('Periodic navbar update');
+  window.updateNavbar();
+}, 30000);
+
+// 全局头像和虚拟币更新事件监听器
+document.addEventListener('avatarUpdated', function(event) {
+  console.log('Global avatar update event received:', event.detail);
+  window.updateNavbar();
+});
+
+document.addEventListener('coinUpdated', function(event) {
+  console.log('Global coin update event received:', event.detail);
+  window.updateNavbar();
+});
+
+// 提供一个安全的调用函数，确保导航栏已加载
+window.safeUpdateNavbar = function() {
+  if (window.navbarLoaded && typeof window.updateNavbar === 'function') {
+    console.log('Safe updateNavbar call');
+    window.updateNavbar();
+  } else {
+    console.warn('Navbar not loaded yet, retrying in 100ms...');
+    setTimeout(window.safeUpdateNavbar, 100);
+  }
+};
+
+// 全局函数，用于触发头像更新事件
+window.triggerAvatarUpdate = function(detail = {}) {
+  console.log('Triggering global avatar update event');
+  const event = new CustomEvent('avatarUpdated', { detail });
+  document.dispatchEvent(event);
+};
+
+// 全局函数，用于触发虚拟币更新事件
+window.triggerCoinUpdate = function(detail = {}) {
+  console.log('Triggering global coin update event');
+  const event = new CustomEvent('coinUpdated', { detail });
+  document.dispatchEvent(event);
+};
+</script>
+

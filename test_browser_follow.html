@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>测试关注API</title>
+</head>
+<body>
+    <h1>测试关注API</h1>
+    <button onclick="testFollow()">测试关注</button>
+    <button onclick="testUnfollow()">测试取消关注</button>
+    <div id="result"></div>
+
+    <script>
+        async function testFollow() {
+            const result = document.getElementById('result');
+            try {
+                // 先登录
+                const loginResponse = await fetch('/api/login/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: 'alice',
+                        password: '123456',
+                        role: 'student'
+                    }),
+                    credentials: 'same-origin'
+                });
+
+                if (!loginResponse.ok) {
+                    result.textContent = '登录失败: ' + loginResponse.status;
+                    return;
+                }
+
+                result.textContent = '登录成功，正在测试关注...';
+
+                // 测试关注
+                const followResponse = await fetch('/api/follow/1/', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+
+                result.textContent += '\n关注响应状态: ' + followResponse.status;
+
+                if (followResponse.ok) {
+                    const data = await followResponse.json();
+                    result.textContent += '\n关注成功: ' + JSON.stringify(data);
+                } else {
+                    const errorText = await followResponse.text();
+                    result.textContent += '\n关注失败: ' + errorText.substring(0, 200);
+                }
+
+            } catch (e) {
+                result.textContent = '错误: ' + e.message;
+            }
+        }
+
+        async function testUnfollow() {
+            const result = document.getElementById('result');
+            try {
+                // 测试取消关注
+                const unfollowResponse = await fetch('/api/unfollow/1/', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+
+                result.textContent = '取消关注响应状态: ' + unfollowResponse.status;
+
+                if (unfollowResponse.ok) {
+                    const data = await unfollowResponse.json();
+                    result.textContent += '\n取消关注成功: ' + JSON.stringify(data);
+                } else {
+                    const errorText = await unfollowResponse.text();
+                    result.textContent += '\n取消关注失败: ' + errorText.substring(0, 200);
+                }
+
+            } catch (e) {
+                result.textContent = '错误: ' + e.message;
+            }
+        }
+    </script>
+</body>
+</html>

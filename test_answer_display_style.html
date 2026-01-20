@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>答案显示样式测试</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f9f7fe;
+            padding: 20px;
+        }
+
+        /* 答案显示样式优化 */
+        .answer-item {
+            transition: all 0.2s ease;
+            border-radius: 8px !important;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+            border-color: #e3f2fd;
+        }
+
+        .answer-item:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
+            border-color: #bbdefb !important;
+        }
+
+        .answer-item .btn {
+            transition: all 0.2s ease;
+        }
+
+        .answer-item .btn:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 class="mb-4">答案显示样式测试</h2>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="answer-item border rounded p-2 mb-2">
+                    <div class="d-flex align-items-start mb-1">
+                        <img src="https://via.placeholder.com/28x28/e8f4f8/4a90e2?text=A" class="rounded-circle me-2 border border-light" style="width: 28px; height: 28px; object-fit: cover;" alt="头像">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="d-flex align-items-center">
+                                    <strong class="text-dark" style="font-size: 13px; font-weight: 600;">alice</strong>
+                                    <small class="text-muted ms-2" style="font-size: 11px;">2026-01-18 18:10</small>
+                                    <span class="badge bg-success ms-2" style="font-size: 10px; padding: 2px 6px;"><i class="fas fa-check-circle me-1"></i>已采纳</span>
+                                </div>
+                                <button class="btn btn-sm" style="background: linear-gradient(135deg, #007bff 0%, #6610f2 100%); color: white; border: none; padding: 2px 8px; font-size: 11px; border-radius: 12px;">
+                                    <i class="fas fa-thumbs-up me-1"></i>5
+                                </button>
+                            </div>
+                            <p class="mb-1" style="font-size: 13px; line-height: 1.4; color: #495057;">这是通过API测试提交的答案 - 38</p>
+                            <small class="text-success fw-semibold" style="font-size: 11px;"><i class="fas fa-gift me-1"></i>获得 10 虚拟币奖励</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="answer-item border rounded p-2 mb-2">
+                    <div class="d-flex align-items-start mb-1">
+                        <img src="https://via.placeholder.com/28x28/f8e8f8/8b5cf6?text=B" class="rounded-circle me-2 border border-light" style="width: 28px; height: 28px; object-fit: cover;" alt="头像">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="d-flex align-items-center">
+                                    <strong class="text-dark" style="font-size: 13px; font-weight: 600;">bob</strong>
+                                    <small class="text-muted ms-2" style="font-size: 11px;">2026-01-18 17:45</small>
+                                </div>
+                                <button class="btn btn-sm" style="background: linear-gradient(135deg, #007bff 0%, #6610f2 100%); color: white; border: none; padding: 2px 8px; font-size: 11px; border-radius: 12px;">
+                                    <i class="fas fa-thumbs-up me-1"></i>2
+                                </button>
+                            </div>
+                            <p class="mb-1" style="font-size: 13px; line-height: 1.4; color: #495057;">这是一个很好的问题。我觉得可以使用中间件来处理这个问题。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <h5>样式特性：</h5>
+            <ul>
+                <li><strong>紧凑布局：</strong>减少了内边距，从p-3改为p-2</li>
+                <li><strong>渐变背景：</strong>使用白色到淡蓝色的渐变背景</li>
+                <li><strong>小头像：</strong>头像尺寸从32px减少到28px</li>
+                <li><strong>精细字体：</strong>作者名13px，时间11px，内容13px</li>
+                <li><strong>彩色按钮：</strong>点赞按钮使用蓝色到紫色的渐变</li>
+                <li><strong>悬停效果：</strong>鼠标悬停时有上移和阴影效果</li>
+                <li><strong>奖励标识：</strong>虚拟币奖励使用绿色和礼物图标</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 测试悬停效果
+        document.querySelectorAll('.answer-item').forEach(item => {
+            item.addEventListener('mouseenter', function() {
+                console.log('鼠标进入答案项');
+            });
+
+            item.addEventListener('mouseleave', function() {
+                console.log('鼠标离开答案项');
+            });
+        });
+    </script>
+</body>
+</html>

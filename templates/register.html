@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>注册 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .register-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+      padding: 40px;
+      width: 100%;
+      max-width: 450px;
+    }
+    .register-header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .register-header h2 {
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .register-header p {
+      color: #666;
+      font-size: 14px;
+    }
+    .form-control {
+      border-radius: 10px;
+      border: 1px solid #e1e5e9;
+      padding: 12px 16px;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+    .form-control:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+    .btn-register {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-weight: 600;
+      color: white;
+      width: 100%;
+      margin-top: 20px;
+      transition: transform 0.3s;
+    }
+    .btn-register:hover {
+      transform: translateY(-2px);
+      color: white;
+    }
+    .role-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .role-option {
+      flex: 1;
+      text-align: center;
+      padding: 15px;
+      border: 2px solid #e1e5e9;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: white;
+    }
+    .role-option:hover {
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.05);
+    }
+    .role-option.selected {
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.1);
+    }
+    .role-option i {
+      font-size: 24px;
+      margin-bottom: 8px;
+      color: #667eea;
+    }
+    .role-option h6 {
+      margin: 0;
+      font-weight: 600;
+      color: #333;
+    }
+    .login-link {
+      text-align: center;
+      margin-top: 20px;
+      color: #666;
+      font-size: 14px;
+    }
+    .login-link a {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .login-link a:hover {
+      text-decoration: underline;
+    }
+
+    /* 防止浏览器自动聚焦到无效表单控件 */
+    input:invalid:focus {
+      box-shadow: none;
+      border-color: #e1e5e9;
+    }
+
+    input:invalid {
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="register-container">
+    <div class="register-header">
+      <h2>加入校园小窝</h2>
+      <p>创建您的校园账户，开启精彩校园生活</p>
+    </div>
+
+    <!-- 角色选择 -->
+    <div class="role-selector">
+      <div class="role-option selected" data-role="student">
+        <i class="fas fa-graduation-cap"></i>
+        <h6>学生</h6>
+        <small class="text-muted">享受校园服务</small>
+      </div>
+      <div class="role-option" data-role="teacher">
+        <i class="fas fa-chalkboard-teacher"></i>
+        <h6>教师</h6>
+        <small class="text-muted">管理教学工作</small>
+      </div>
+    </div>
+
+    <!-- 注册表单 -->
+    <form id="register-form" novalidate="novalidate">
+      <input type="hidden" id="user-role" value="student">
+
+      <div class="mb-3">
+        <input type="text" class="form-control" id="username" placeholder="用户名">
+      </div>
+
+      <!-- 教师编号（仅教师显示） -->
+      <div class="mb-3" id="teacher-id-section" style="display: none;">
+        <input type="text" class="form-control" id="teacher-id" placeholder="教师编号（如：T2024001）">
+        <div class="form-text">请输入您的教师编号，此信息将用于身份验证</div>
+      </div>
+
+      <div class="mb-3">
+        <input type="text" class="form-control" id="email" placeholder="邮箱地址">
+      </div>
+
+      <div class="mb-3">
+        <input type="password" class="form-control" id="password" placeholder="设置密码">
+      </div>
+
+      <div class="mb-3">
+        <input type="password" class="form-control" id="confirm-password" placeholder="确认密码">
+      </div>
+
+      <button type="button" id="register-btn" class="btn btn-register">
+        <i class="fas fa-user-plus me-2"></i>创建账户
+      </button>
+    </form>
+
+    <div class="login-link">
+      已有账户？<a href="/">立即登录</a>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS from CDN (fallback to local if needed) -->
+  <script>
+    // Try to load Bootstrap JS
+    (function() {
+      var script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js';
+      script.onerror = function() {
+        console.warn('Bootstrap JS failed to load from CDN, continuing without it');
+      };
+      document.head.appendChild(script);
+    })();
+  </script>
+  <script>
+    // 禁用浏览器的表单验证
+    document.addEventListener('DOMContentLoaded', function() {
+      const form = document.getElementById('register-form');
+      if (form) {
+        form.setAttribute('novalidate', 'novalidate');
+        // 额外禁用所有input的验证
+        const inputs = form.querySelectorAll('input');
+        inputs.forEach(input => {
+          input.setAttribute('novalidate', 'novalidate');
+        });
+      }
+    });
+
+    // 防止表单提交时的默认验证
+    document.addEventListener('submit', function(e) {
+      if (e.target.id === 'register-form') {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    }, true);
+  </script>
+  <script>
+    // 角色选择
+    document.querySelectorAll('.role-option').forEach(option => {
+      option.addEventListener('click', function() {
+        // 移除所有选中状态
+        document.querySelectorAll('.role-option').forEach(opt => {
+          opt.classList.remove('selected');
+        });
+        // 添加当前选中状态
+        this.classList.add('selected');
+        // 设置隐藏的角色值
+        const role = this.dataset.role;
+        document.getElementById('user-role').value = role;
+
+        // 显示/隐藏教师编号字段
+        const teacherIdSection = document.getElementById('teacher-id-section');
+        const teacherIdInput = document.getElementById('teacher-id');
+
+        if (role === 'teacher') {
+          teacherIdSection.style.display = 'block';
+        } else {
+          teacherIdSection.style.display = 'none';
+          teacherIdInput.value = '';
+        }
+      });
+    });
+
+    // 注册按钮点击
+    document.getElementById('register-btn').addEventListener('click', async function(e) {
+
+      console.log('表单提交开始');
+
+      const username = document.getElementById('username').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirm-password').value;
+      const role = document.getElementById('user-role').value;
+      const teacherId = document.getElementById('teacher-id').value.trim();
+
+      console.log('收集到的数据:', { username, email, password: '***', confirmPassword: '***', role, teacherId });
+
+      // 验证输入
+      if (!username || !email || !password) {
+        alert('请填写完整信息');
+        console.log('验证失败：缺少必要字段');
+        return;
+      }
+
+      if (role === 'teacher' && !teacherId) {
+        alert('教师必须填写教师编号');
+        console.log('验证失败：教师缺少编号');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        alert('两次输入的密码不一致');
+        console.log('验证失败：密码不匹配');
+        return;
+      }
+
+      if (password.length < 6) {
+        alert('密码长度至少6位');
+        console.log('验证失败：密码太短');
+        return;
+      }
+
+      try {
+        const requestData = {
+          username: username,
+          email: email,
+          password: password,
+          role: role
+        };
+
+        // 教师需要额外添加教师编号
+        if (role === 'teacher') {
+          requestData.teacher_id = teacherId;
+        }
+
+        console.log('发送请求到 /api/register/');
+        console.log('请求数据:', requestData);
+
+        const response = await fetch('/api/register/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestData)
+        });
+
+        console.log('响应状态:', response.status);
+        const result = await response.json();
+        console.log('响应数据:', result);
+
+        if (response.ok) {
+          alert('注册成功！请登录您的账户。');
+          window.location.href = '/'; // 跳转到登录页面
+        } else {
+          const errorMsg = result.message || '注册失败，请重试';
+          alert('注册失败：' + errorMsg);
+          console.log('注册失败:', result.message);
+          console.log('完整响应:', result);
+        }
+      } catch (error) {
+        alert('网络错误，请检查网络连接后重试');
+        console.error('网络错误:', error);
+      }
+    });
+  </script>
+</body>
+</html>

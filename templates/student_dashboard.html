@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园小窝 - 学生/教师首页</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    :root {
+      --primary-pink: #ffb6c1;
+      --soft-green: #98fb98;
+      --warm-yellow: #fffacd;
+      --light-blue: #add8e6;
+      --text-dark: #555;
+      --card-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    body { font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:var(--text-dark); }
+    .cute-header { background:linear-gradient(135deg, var(--primary-pink), var(--light-blue)); border-radius:20px; padding:15px 25px; margin-bottom:25px; box-shadow:var(--card-shadow); }
+    .logo { height:50px; border-radius:12px; }
+    .nav-link { color:#555 !important; font-weight:500; margin:0 10px; border-radius:10px; transition:all 0.3s; }
+    .nav-link:hover { background-color:rgba(255,255,255,0.5); transform:translateY(-2px); }
+    .user-info { display:flex; align-items:center; gap:10px; }
+    .coin { background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:15px; font-weight:bold; }
+    .avatar { width:40px; height:40px; border-radius:50%; border:2px solid white; }
+    .quick-actions { margin-bottom:25px; }
+    .section-title { color:#6c5ce7; margin-bottom:20px; font-weight:600; display:flex; align-items:center; gap:10px; }
+    .action-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:15px; }
+    .action-card { background:white; border-radius:16px; padding:20px; text-align:center; box-shadow:var(--card-shadow); transition:all 0.3s; border:none; cursor:pointer; }
+    .action-card:hover { transform:translateY(-5px); box-shadow:0 8px 16px rgba(0,0,0,0.12); }
+    .action-card.pink { background:linear-gradient(135deg, var(--primary-pink), #ffccd5); }
+    .action-card.green { background:linear-gradient(135deg, var(--soft-green), #c1f7c1); }
+    .action-card.yellow { background:linear-gradient(135deg, var(--warm-yellow), #fff8b3); }
+    .action-card.blue { background:linear-gradient(135deg, var(--light-blue), #b3e0ff); }
+    .action-icon { font-size:28px; margin-bottom:10px; }
+    .post-card { background:white; border-radius:16px; padding:20px; margin-bottom:20px; box-shadow:var(--card-shadow); transition:all 0.3s; }
+    .post-card:hover { transform:translateY(-3px); box-shadow:0 6px 14px rgba(0,0,0,0.1); }
+    .post-header { display:flex; align-items:center; margin-bottom:15px; }
+    .user-avatar { width:45px; height:45px; border-radius:50%; margin-right:12px; border:2px solid var(--primary-pink); }
+    .post-actions { display:flex; gap:15px; margin-top:15px; }
+    .action-btn { background:rgba(0,0,0,0.05); border:none; border-radius:20px; padding:5px 15px; display:flex; align-items:center; gap:5px; transition:all 0.2s; }
+    .action-btn:hover { background:rgba(0,0,0,0.1); }
+    .sidebar-card { background:white; border-radius:16px; padding:20px; margin-bottom:20px; box-shadow:var(--card-shadow); }
+    .stat-item { display:flex; justify-content:space-between; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #f0f0f0; }
+    .topic-list { list-style:none; padding:0; }
+    .topic-list li { padding:8px 0; border-bottom:1px solid #f0f0f0; cursor:pointer; transition:all 0.2s; }
+    .topic-list li:hover { color:var(--primary-pink); padding-left:5px; }
+    .shop-item { display:flex; justify-content:space-between; margin-bottom:12px; padding:10px; background:rgba(152, 251, 152, 0.2); border-radius:10px; }
+    .price { font-weight:bold; color:#e84393; }
+    .level { color:#00b894; font-weight:bold; }
+    .footer { text-align:center; padding:20px; margin-top:30px; color:#888; font-size:14px; }
+    .carousel-section { margin-top: -10px; }
+    .carousel-caption { background: rgba(0,0,0,0.5); border-radius: 10px; padding: 10px; }
+    @media (max-width:768px) { .action-grid { grid-template-columns:repeat(2,1fr); } .cute-header .nav { margin-top:15px; } }
+  </style>
+</head>
+<body>
+  {% include "partials/nav.html" %}
+
+  <div class="container">
+    <!-- 轮播图区域 -->
+    <section class="carousel-section mb-4">
+      <div id="mainCarousel" class="carousel slide" data-bs-ride="carousel">
+        <div class="carousel-indicators" id="carousel-indicators">
+          <!-- 动态生成指示器 -->
+        </div>
+        <div class="carousel-inner rounded" id="carousel-inner">
+          <!-- 动态生成轮播内容 -->
+          <div class="carousel-item active">
+            <div class="d-flex align-items-center justify-content-center bg-light" style="height: 300px;">
+              <div class="text-center text-muted">
+                <i class="fas fa-spinner fa-spin fa-2x mb-2"></i>
+                <div>加载中...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="carousel-control-prev" type="button" data-bs-target="#mainCarousel" data-bs-slide="prev">
+          <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Previous</span>
+        </button>
+        <button class="carousel-control-next" type="button" data-bs-target="#mainCarousel" data-bs-slide="next">
+          <span class="carousel-control-next-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Next</span>
+        </button>
+      </div>
+    </section>
+
+
+    <!-- 快捷入口 -->
+    <section class="quick-actions">
+      <h2 class="section-title"><i class="fas fa-th-large"></i> 快捷入口</h2>
+      <div class="action-grid" id="action-grid">
+        <div class="action-card pink" data-action="post">
+          <div class="action-icon">📝</div><span>发布动态</span>
+        </div>
+        <div class="action-card green" data-action="qa">
+          <div class="action-icon">❓</div><span>我要提问</span>
+        </div>
+        <div class="action-card yellow" data-action="lost">
+          <div class="action-icon">🔍</div><span>失物招领</span>
+        </div>
+        <div class="action-card blue" data-action="resources">
+          <div class="action-icon">📚</div><span>上传资料</span>
+        </div>
+        <div class="action-card" data-action="secondhand" style="background:linear-gradient(135deg,#d1ffd6,#9be7a7);">
+          <div class="action-icon">♻️</div><span>跳蚤市场</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>校园小窝 © 2025 | 让校园生活更美好</p>
+      <p class="mb-0">联系我们: contact@campusnest.com</p>
+    </footer>
+  </div>
+</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const api = {
+      profile: "/api/profile/",       // 返回用户资料
+      carousel: "/api/carousel/",     // 返回轮播图数据
+    };
+
+
+    const renderProfile = (p={}) => {
+      // 更新导航栏中的数据显示
+      const navCoin = document.getElementById("nav-coin");
+      const navAvatar = document.getElementById("nav-avatar");
+      const navStatCoin = document.getElementById("nav-stat-coin");
+      const navStatLevel = document.getElementById("nav-stat-level");
+      const navStatActive = document.getElementById("nav-stat-active");
+      const navStatPosts = document.getElementById("nav-stat-posts");
+
+      if (navCoin) navCoin.textContent = p.coin ?? "--";
+      if (navAvatar) navAvatar.src = p.avatar || "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+      if (navStatCoin) navStatCoin.textContent = p.coin ?? "--";
+      if (navStatLevel) navStatLevel.textContent = p.level || "--";
+      if (navStatActive) navStatActive.textContent = p.active || "--";
+      if (navStatPosts) navStatPosts.textContent = `${p.posts ?? "--"} 条`;
+    };
+
+    const renderCarousel = (slides=[]) => {
+      const indicatorsEl = document.getElementById("carousel-indicators");
+      const innerEl = document.getElementById("carousel-inner");
+
+      if (!slides.length) {
+        innerEl.innerHTML = `
+          <div class="carousel-item active">
+            <div class="d-flex align-items-center justify-content-center bg-light" style="height: 300px;">
+              <div class="text-center text-muted">
+                <i class="fas fa-images fa-2x mb-2"></i>
+                <div>暂无轮播内容</div>
+              </div>
+            </div>
+          </div>
+        `;
+        indicatorsEl.innerHTML = '<button type="button" data-bs-target="#mainCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>';
+        return;
+      }
+
+      // 生成指示器
+      indicatorsEl.innerHTML = slides.map((_, index) =>
+        `<button type="button" data-bs-target="#mainCarousel" data-bs-slide-to="${index}" ${index === 0 ? 'class="active" aria-current="true"' : ''} aria-label="Slide ${index + 1}"></button>`
+      ).join("");
+
+      // 生成轮播内容
+      innerEl.innerHTML = slides.map((slide, index) => `
+        <div class="carousel-item ${index === 0 ? 'active' : ''}">
+          <img src="${slide.image_url}" class="d-block w-100" alt="${slide.title}" style="height: 300px; object-fit: cover;" onerror="this.src='https://via.placeholder.com/1200x300/ffb6c1/ffffff?text=${slide.title}'">
+          <div class="carousel-caption d-none d-md-block">
+            <h5>${slide.title}</h5>
+            <p>${slide.description}</p>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    // 初始化
+    document.addEventListener("DOMContentLoaded", async () => {
+      // 点击效果 + 跳转
+      document.querySelectorAll('.action-card').forEach(card => {
+        card.addEventListener('click', function() {
+          this.style.transform = 'translateY(-5px) scale(1.02)';
+          setTimeout(() => { this.style.transform = 'translateY(-5px)'; }, 150);
+          const action = this.dataset.action;
+          if (action === 'post') window.location.href = '/circle/?action=post';
+          if (action === 'qa') window.location.href = '/qa/?action=ask';
+          if (action === 'lost') window.location.href = '/lostfound/?action=post';
+          if (action === 'resources') window.location.href = '/resources/?action=upload';
+          if (action === 'secondhand') window.location.href = '/secondhand/?action=post';
+        });
+      });
+      // 加载页面数据
+      try {
+        const [profileRes, carouselRes] = await Promise.all([
+          fetch(api.profile),
+          fetch(api.carousel)
+        ]);
+        const profile = await profileRes.json().catch(() => ({}));
+        const carousel = await carouselRes.json().catch(() => []);
+        renderProfile(profile);
+        renderCarousel(carousel);
+      } catch (e) {
+        console.warn("加载数据失败，可检查接口：", e);
+        // 加载失败时显示默认内容
+        renderCarousel([]);
+      }
+    });
+  </script>
+</body>
+</html>
+
+
