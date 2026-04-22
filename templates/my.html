@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- 版本: 2026-01-30-v5 -->
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -69,9 +70,245 @@
       align-items: center;
       justify-content: center;
     }
+    /* 仓库格子样式（重构为响应式仓库/仓库页使用） */
+    .inventory-toolbar { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+    .inventory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+      align-items: stretch;
+      justify-content: start;
+      width: 100%;
+    }
+    .slot {
+      border-radius:10px;
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+      box-shadow: 0 6px 18px rgba(16,24,32,0.04);
+      border: 1px solid rgba(0,0,0,0.04);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      overflow:hidden;
+      aspect-ratio: 1 / 1;
+      min-height: 88px;
+      padding: 8px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .slot:focus, .slot:hover { transform: translateY(-6px); box-shadow: 0 14px 36px rgba(16,24,32,0.08); }
+    .slot.empty { opacity:0.6; background: linear-gradient(180deg, #fbfbfd, #f1f5f9); }
+    .slot .icon { font-size:26px; color:#336e52; }
+    .slot .qty {
+      position:absolute;
+      right:6px;
+      bottom:6px;
+      background:rgba(0,0,0,0.6);
+      color:#fff;
+      font-size:12px;
+      padding:2px 6px;
+      border-radius:8px;
+    }
+    .slot .name {
+      position:absolute;
+      left:6px;
+      top:6px;
+      font-size:11px;
+      color:#213f2f;
+      max-width:72px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .slot.empty-slot { 
+      background: linear-gradient(180deg, #f8fafc, #f1f5f9); 
+      border: 2px dashed #cbd5e1; 
+      cursor: default;
+    }
+    .slot.empty-slot:hover { border-color: #94a3b8; }
+    .empty-slot-icon { font-size:1.5rem; }
+    
+    /* 文档预览样式 */
+    .word-document-preview { font-family: 'Microsoft YaHei', 'SimHei', sans-serif; }
+    .word-document-preview h1, .word-document-preview h2, .word-document-preview h3 {
+      font-weight: 600;
+      margin-top: 1em;
+      margin-bottom: 0.5em;
+    }
+    .word-document-preview p { margin-bottom: 0.8em; }
+    .word-document-preview table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 1em 0;
+    }
+    .word-document-preview th, .word-document-preview td {
+      border: 1px solid #dee2e6;
+      padding: 8px;
+      text-align: left;
+    }
+    .word-document-preview th { background: #f8f9fa; }
+    
+    /* Excel 预览样式 */
+    .excel-preview-wrapper { overflow-x: auto; }
+    .excel-preview-wrapper table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+    .excel-preview-wrapper th, .excel-preview-wrapper td {
+      border: 1px solid #dee2e6;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+    .excel-preview-wrapper th { background: #f8f9fa; font-weight: 600; }
+    .excel-preview-wrapper tr:nth-child(even) { background: #f8f9fa; }
+    
+    /* 通用文件预览样式 */
+    .file-preview-container { min-height: 300px; }
+    /* 头部筛选和按钮样式 */
+    .warehouse-filters .btn { padding: .25rem .5rem; }
+    .warehouse-filters .btn.active { background: linear-gradient(135deg,#28a745,#4CAF50); color: #fff; border-color: rgba(0,0,0,0.06); box-shadow: 0 6px 18px rgba(40,167,69,0.06); }
+    .warehouse-filters .btn:hover { filter: brightness(0.98); }
+
+    /* 自定义棕色按钮（土壤类） */
+    .btn-outline-brown {
+      color: #6b4226;
+      border-color: rgba(107,66,38,0.15);
+      background: transparent;
+    }
+    .btn-outline-brown:hover {
+      background: linear-gradient(135deg,#8B4513,#A0522D);
+      color: #fff;
+    }
+    .warehouse-filters [data-source].active { box-shadow: 0 6px 18px rgba(0,123,255,0.08); background: linear-gradient(135deg,#007bff,#0056b3); color:#fff;}
+    
+    /* 仓库格子内操作按钮样式增强 */
+    .slot-actions .btn {
+      font-size: 0.7rem !important;
+      padding: 4px 8px !important;
+      line-height: 1.2;
+      border-radius: 4px !important;
+      font-weight: 500 !important;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15) !important;
+    }
+    
+    .slot-actions .btn-use {
+      background: linear-gradient(135deg, #28a745, #34ce57) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    .slot-actions .btn-use:hover {
+      background: linear-gradient(135deg, #218838, #28a745) !important;
+    }
+    
+    .slot-actions .btn-remove {
+      background: linear-gradient(135deg, #6c757d, #868e96) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    .slot-actions .btn-remove:hover {
+      background: linear-gradient(135deg, #5a6268, #6c757d) !important;
+    }
+    
+    .slot-actions .btn-restore {
+      background: linear-gradient(135deg, #17a2b8, #20c997) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    .slot-actions .btn-delete {
+      background: linear-gradient(135deg, #dc3545, #e4606d) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    /* 弹窗底部按钮样式 */
+    .modal-footer .btn {
+      font-weight: 500;
+      padding: 8px 16px;
+    }
+    
+    /* 查看来源按钮样式增强 - 使用更醒目的橙色渐变 */
+    .btn-view-origin {
+      background: linear-gradient(135deg, #fd7e14, #ffc107) !important;
+      border: none !important;
+      color: white !important;
+      font-weight: 500;
+      box-shadow: 0 2px 6px rgba(253, 126, 20, 0.4) !important;
+    }
+    
+    .btn-view-origin:hover {
+      background: linear-gradient(135deg, #e8590c, #fd7e14) !important;
+      transform: translateY(-1px);
+    }
+    
+    .btn-preview-resource {
+      background: linear-gradient(135deg, #20c997, #0dcaf0) !important;
+      border: none !important;
+      color: white !important;
+      font-weight: 500;
+      box-shadow: 0 2px 6px rgba(32, 201, 151, 0.4) !important;
+    }
+    
+    .btn-preview-resource:hover {
+      background: linear-gradient(135deg, #12b886, #20c997) !important;
+      transform: translateY(-1px);
+    }
+    
+    .btn-view-order {
+      background: linear-gradient(135deg, #6f42c1, #d63384) !important;
+      border: none !important;
+      color: white !important;
+      font-weight: 500;
+      box-shadow: 0 2px 6px rgba(111, 66, 193, 0.4) !important;
+    }
+    
+    .btn-view-order:hover {
+      background: linear-gradient(135deg, #5a32a3, #6f42c1) !important;
+      transform: translateY(-1px);
+    }
+    
+    /* 弹窗主要操作按钮 */
+    .modal-footer .btn-use-main {
+      background: linear-gradient(135deg, #28a745, #34ce57) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    .modal-footer .btn-delete-main {
+      background: linear-gradient(135deg, #dc3545, #e4606d) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    .modal-footer .btn-close-modal {
+      background: linear-gradient(135deg, #6c757d, #868e96) !important;
+      border: none !important;
+      color: white !important;
+    }
+    
+    /* 故事侧栏样式 */
+    .stories-list .story-card-simple { background: linear-gradient(180deg,#ffffff,#fbfbfd); border: 1px solid rgba(0,0,0,0.04); }
+    .stories-list img { object-fit: cover; }
+    .card-body .story-card-simple .like-count { margin-left: 4px; color: #d14545; }
+
+    /* 响应式调整：小屏幕下堆叠布局与更大的格子 */
+    @media (max-width: 991px) {
+      .inventory-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+      .col-lg-8, .col-lg-4 { flex: 0 0 100%; max-width: 100%; }
+      .warehouse-filters { margin-top: 8px; }
+      .slot .name { display:none; } /* 节省小屏可视空间 */
+    }
+
+    @media (min-width: 992px) {
+      .inventory-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+      .slot { min-height: 140px; padding: 10px; }
+    }
   </style>
 </head>
 <body>
+  {% csrf_token %}
   {% include "partials/nav.html" %}
 
   <div class="container">
@@ -82,6 +319,7 @@
           <div class="card-body text-center">
             <img id="user-avatar" src="https://via.placeholder.com/120x120/ffb6c1/ffffff?text=用户" class="rounded-circle mb-3" style="width: 120px; height: 120px; object-fit: cover; border: 4px solid #ffb6c1;">
             <h5 id="user-name">用户名</h5>
+            <p class="text-muted small mb-1 d-none" id="user-teacher-id-row">职工号：<span id="user-teacher-id" class="text-dark fw-semibold"></span></p>
             <p class="text-muted mb-3" id="user-role">学生</p>
             <div class="d-flex justify-content-center gap-2">
               <button class="btn btn-outline-primary btn-sm" onclick="window.location.href='/profile/'">
@@ -94,71 +332,149 @@
 
       <!-- 数据统计 -->
       <div class="col-lg-8">
-        <div class="row g-3 mb-4">
-          <div class="col-md-3">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
             <div class="stat-card">
               <div class="stat-value" id="stat-coin">--</div>
               <div class="stat-label">虚拟币 <i class="fas fa-coins"></i></div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-4">
             <div class="stat-card">
               <div class="stat-value" id="stat-level">--</div>
               <div class="stat-label">校园等级</div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-4">
             <div class="stat-card">
               <div class="stat-value" id="stat-posts">--</div>
               <div class="stat-label">发布动态</div>
             </div>
           </div>
-          <div class="col-md-3">
+        </div>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
             <div class="stat-card">
               <div class="stat-value" id="stat-active">--</div>
               <div class="stat-label">今日活跃</div>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 我的绿植 -->
-    <div class="row mt-4">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-header">
-            <h5 class="mb-0"><i class="fas fa-seedling me-2"></i>我的绿植</h5>
-          </div>
-          <div class="card-body">
-            <div class="row g-3" id="plants-container">
-              <!-- 动态加载绿植 -->
+          <div class="col-md-4">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-my-plants">--</div>
+              <div class="stat-label">我的绿植</div>
             </div>
-            <div class="text-center mt-3">
-              <button class="btn btn-outline-success" onclick="window.location.href='/shop/'">
-                <i class="fas fa-plus me-1"></i>前往商城选购绿植
-              </button>
+          </div>
+          <div class="col-md-4">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-pending-soil">--</div>
+              <div class="stat-label">待种植</div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 我的土壤 -->
+    
+
+    <!-- 小型背包预览已合并到我的仓库下方，保留工具栏与筛选 -->
+
+    <!-- 我的仓库 -->
     <div class="row mt-4">
       <div class="col-12">
         <div class="card">
           <div class="card-header">
-            <h5 class="mb-0"><i class="fas fa-mountain me-2"></i>我的土壤</h5>
+            <h5 class="mb-0"><i class="fas fa-boxes me-2"></i>我的仓库</h5>
           </div>
-          <div class="card-body">
-            <div class="row g-3" id="soil-container">
-              <!-- 动态加载土壤 -->
-            </div>
-            <div class="text-center mt-3">
-              <button class="btn btn-outline-brown" onclick="window.location.href='/shop/'">
-                <i class="fas fa-shopping-cart me-1"></i>前往商城购买土壤
-              </button>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-lg-8">
+                  <div class="card">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                      <h6 class="mb-0">背包</h6>
+                      <div class="warehouse-filters" style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                        <div class="filter-group d-flex align-items-center me-2" style="gap:0.5rem; align-items:center;">
+                          <small class="text-muted">筛选</small>
+                          <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" id="filterDropdownBtn">
+                              商城
+                            </button>
+                            <ul class="dropdown-menu p-2" style="min-width: 180px;">
+                              <li class="mb-2">
+                                <small class="text-muted fw-bold d-block mb-1">商城分类</small>
+                                <div class="btn-group w-100" style="display:flex; flex-wrap:wrap; gap:4px;">
+                                  <button class="btn btn-sm btn-outline-success flex-fill category-btn active" data-category="all" onclick="selectCategory('all')">全部</button>
+                                  <button class="btn btn-sm btn-outline-success flex-fill category-btn" data-category="plant" onclick="selectCategory('plant')">绿植</button>
+                                  <button class="btn btn-sm btn-outline-brown flex-fill category-btn" data-category="soil" onclick="selectCategory('soil')">土壤</button>
+                                  <button class="btn btn-sm btn-outline-primary flex-fill category-btn" data-category="adoption" onclick="selectCategory('adoption')">认养</button>
+                                </div>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+
+                        <div style="display:flex; gap:0.25rem; align-items:center;">
+                          <button class="btn btn-sm btn-outline-secondary" onclick="loadWarehouse()" title="刷新仓库">
+                            <i class="fas fa-sync-alt"></i>
+                          </button>
+                          <button id="toggleRecycleBtn" class="btn btn-sm btn-outline-dark" title="显示回收站" onclick="toggleRecycleView()">
+                            <i class="fas fa-trash-alt"></i>
+                          </button>
+                          <button id="clearRecycleBtn" class="btn btn-sm btn-outline-danger" title="清空回收站" style="display:none;" onclick="emptyRecycleBin()">
+                            <i class="fas fa-trash"></i> 清空回收站
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="card-body">
+                      <div id="warehouse-grid" class="inventory-grid">
+                        <!-- 动态加载仓库物品卡片 -->
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4">
+                  <!-- 我的绿植故事 - 统一管理面板 -->
+                  <div class="card">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                      <h6 class="mb-0"><i class="fas fa-seedling me-2"></i>我的绿植故事</h6>
+                      <span class="badge bg-primary" id="plant-story-count">0</span>
+                    </div>
+                    <div class="card-body" style="max-height:520px; overflow:auto;">
+                      <!-- 数量说明：与地图「我的」一致为校园地图上的区域，此处含全部已购项 -->
+                      <div class="alert alert-light py-2 mb-2 border-0 px-0" style="font-size: 0.75rem;">
+                        <small class="text-muted">
+                          <i class="fas fa-info-circle me-1"></i>
+                          树木（命名权）可取别名，土壤（种植权）可编故事。地图「我的」仅显示校园地图上的区域。
+                        </small>
+                      </div>
+                      <!-- 分享条件提示 -->
+                      <div id="share-requirement" class="alert alert-info py-2 mb-2" style="display:none;">
+                        <small>
+                          <i class="fas fa-info-circle me-1"></i>
+                          分享故事需要：土壤 ×1 + 命名权
+                        </small>
+                      </div>
+                      
+                      <!-- 筛选标签 -->
+                      <div class="d-flex gap-1 mb-2 flex-wrap">
+                        <button class="btn btn-sm btn-outline-primary active" onclick="filterPlantStories('all', this)">全部</button>
+                        <button class="btn btn-sm btn-outline-success" onclick="filterPlantStories('shared', this)">已分享</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="filterPlantStories('draft', this)">草稿</button>
+                      </div>
+                      
+                      <div id="plant-stories-loading" class="text-center text-muted py-2">加载中...</div>
+                      <div id="plant-stories-container" class="plant-stories-list" style="display:none;"></div>
+                      <div id="plant-stories-empty" class="text-center text-muted py-3" style="display:none;">
+                        <i class="fas fa-seedling fa-2x text-muted mb-2"></i>
+                        <p class="mb-0">您还没有绿植故事</p>
+                        <small class="text-muted">购买绿植并编写故事后即可分享</small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -180,14 +496,87 @@
     </div>
   </div>
 
+  <!-- 与首页一致：未签到时可弹出每日签到（含会话内首次进入「我的」） -->
+  <div class="modal fade" id="dailyCheckinModal" tabindex="-1" aria-labelledby="dailyCheckinModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+        <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #ffeaa7, #fdcb6e);">
+          <h5 class="modal-title fw-bold" id="dailyCheckinModalLabel"><i class="fas fa-gift me-2"></i>每日签到</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body py-4">
+          <p class="mb-2">欢迎回来！今日还未签到，点击领取虚拟币奖励。</p>
+          <p class="text-muted small mb-0">奖励金额以系统设置为准，每天仅限一次。</p>
+        </div>
+        <div class="modal-footer border-0 bg-light">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">稍后再说</button>
+          <button type="button" class="btn btn-warning fw-semibold" id="dailyCheckinModalBtn">
+            <i class="fas fa-coins me-1"></i>立即签到
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     const api = {
       profile: "/api/profile/",
       myPlants: "/api/my/plants/",
       updatePlant: "/api/my/plants/update/",
+      deletePlant: "/api/my/plants/delete/",
       mySoil: "/api/my/soil/",
+      plantStories: "/api/plant-stories/"
     };
+
+    // HTML转义函数，防止XSS
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // 接收跨页同步（BroadcastChannel or localStorage）
+    (function setupSyncListener(){
+      function handlePayload(payload) {
+        try {
+          if (!payload) return;
+          if (payload.type === 'profile') {
+            const coinEl = document.getElementById("user-coin");
+            const navCoin = document.getElementById("nav-coin");
+            if (coinEl && payload.coin !== undefined) coinEl.textContent = payload.coin;
+            if (navCoin && payload.coin !== undefined) navCoin.textContent = payload.coin;
+            // 刷新统计
+            if (payload.total_trees !== undefined) {
+              const userTreesEl = document.getElementById("user-trees");
+              if (userTreesEl) userTreesEl.textContent = payload.total_trees;
+            }
+            if (payload.total_plants !== undefined) {
+              const userPlantsEl = document.getElementById("user-plants");
+              if (userPlantsEl) userPlantsEl.textContent = payload.total_plants;
+            }
+          }
+        } catch (e) { console.warn('同步处理失败', e); }
+      }
+
+      if (window.BroadcastChannel) {
+        try {
+          const bc = new BroadcastChannel('shop-sync');
+          bc.onmessage = (ev) => handlePayload(ev.data);
+          window._shopBroadcast = bc;
+        } catch(e) {}
+      }
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === 'shop_sync' && ev.newValue) {
+          try {
+            const payload = JSON.parse(ev.newValue);
+            handlePayload(payload);
+          } catch(e){}
+        }
+      });
+    })();
 
     // 加载用户资料
     async function loadProfile() {
@@ -196,6 +585,14 @@
         const profile = await res.json();
 
         document.getElementById("user-name").textContent = profile.name || profile.username;
+        const tidRow = document.getElementById("user-teacher-id-row");
+        const tidSpan = document.getElementById("user-teacher-id");
+        if (profile.role === "teacher" && profile.teacher_id) {
+          tidSpan.textContent = profile.teacher_id;
+          tidRow.classList.remove("d-none");
+        } else {
+          tidRow.classList.add("d-none");
+        }
         document.getElementById("user-role").textContent = profile.role_display;
         document.getElementById("user-avatar").src = profile.avatar || "https://via.placeholder.com/120x120/ffb6c1/ffffff?text=用户";
 
@@ -218,6 +615,17 @@
         if (navStatLevel) navStatLevel.textContent = profile.level || "--";
         if (navStatActive) navStatActive.textContent = profile.active || "--";
         if (navStatPosts) navStatPosts.textContent = `${profile.posts || "--"} 条`;
+
+        // 更新我的页面的资产显示及绿植相关小提示
+        const userCoinEl = document.getElementById("user-coin");
+        const userTreesEl = document.getElementById("user-trees");
+        const userPlantsEl = document.getElementById("user-plants");
+        const statMyPlants = document.getElementById("stat-my-plants");
+        if (userCoinEl) userCoinEl.textContent = profile.coin ?? "--";
+        if (userTreesEl) userTreesEl.textContent = profile.total_trees ?? "--";
+        if (userPlantsEl) userPlantsEl.textContent = profile.total_plants ?? "--";
+        if (statMyPlants) statMyPlants.textContent = profile.total_plants ?? '--';
+        try { window.currentUserId = profile.id; } catch(e){}
 
       } catch (e) {
         console.warn("加载资料失败:", e);
@@ -245,13 +653,19 @@
                 <p class="text-muted small mb-2">种植时间：${plant.plant_date}</p>
                 <span class="badge bg-${plant.status === '健康' ? 'success' : plant.status === '茁壮' ? 'info' : 'warning'}">${plant.status}</span>
                 ${plant.description ? `<p class="text-muted small mt-2">${plant.description}</p>` : ''}
-                <div class="mt-3">
-                  <button class="btn btn-sm btn-outline-primary me-1" onclick="editPlant(${plant.id}, '${plant.alias || ''}', '${plant.story || ''}', ${plant.is_shared || false})">
+                <div class="mt-3 d-flex justify-content-center gap-2">
+                  <button class="btn btn-sm btn-outline-primary" onclick="editPlant(${plant.id}, '${plant.alias || ''}', '${plant.story || ''}', ${plant.is_shared || false})">
                     <i class="fas fa-edit"></i> 编辑
                   </button>
                   ${plant.story ? `<button class="btn btn-sm btn-outline-info" onclick="viewStory('${plant.alias || plant.name}', '${plant.story}')">
                     <i class="fas fa-book"></i> 故事
                   </button>` : ''}
+                </div>
+                <div class="mt-2">
+                  <button class="btn btn-sm ${plant.is_shared ? 'btn-success' : 'btn-outline-secondary'}" onclick="toggleShare(${plant.id}, this)">
+                    <i class="fas fa-share-alt me-1"></i>
+                    <span>${plant.is_shared ? '已分享' : '分享到故事墙'}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -264,8 +678,902 @@
       }
     }
 
+    // 我的订单已移除，资产在 “我的绿植” 与 “我的土壤” 中显示
+
+    // 加载我的认养
+    async function loadAdoptions() {
+      try {
+        const res = await fetch('/api/adoption/my/', { credentials: 'same-origin' });
+        const list = await res.json();
+        const container = document.getElementById('adoptions-list');
+        // 保存到全局，方便查看详情
+        try { window.myAdoptions = list || []; } catch(e){}
+        if (!list || list.length === 0) {
+          container.innerHTML = '<div class="col-12 text-center text-muted">暂无认养</div>';
+          return;
+        }
+        container.innerHTML = list.map(a => `
+          <div class="col-md-4">
+            <div class="card p-2">
+              <div class="fw-bold">${a.name}</div>
+              <small class="text-muted">${a.location || ''}</small>
+              <div class="mt-2 text-end">
+                <button class="btn btn-sm btn-outline-primary" onclick="viewAdoption(${a.id})">查看</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.warn('加载认养失败', e);
+        const container = document.getElementById('adoptions-list');
+        if (container) container.innerHTML = '<div class="col-12 text-center text-muted">加载失败</div>';
+      }
+    }
+
+    // 当前过滤器（商城物品分类）
+    let currentInventoryFilter = 'all';
+    let currentStatusView = 'stored'; // 'stored' or 'discarded' or 'all'
+
+    function isGreenShopWarehouseItem(it) {
+      const raw = (it.metadata && it.metadata.source) ? String(it.metadata.source) : '';
+      if (!raw) return false;
+      return raw === 'shop_buy' || raw === 'shop_purchase' || raw === 'shop_order'
+        || raw.includes('shop_buy') || raw.includes('shop_order') || raw.includes('shop_purchase');
+    }
+
+    // 选择分类（商城）
+    function selectCategory(type) {
+      currentInventoryFilter = type;
+      
+      // 更新分类按钮状态
+      try {
+        const categoryBtns = document.querySelectorAll('.category-btn');
+        categoryBtns.forEach(btn => {
+          if (btn.getAttribute('data-category') === type) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+      } catch (e) {}
+      
+      // 更新下拉按钮文字
+      const dropdownBtn = document.getElementById('filterDropdownBtn');
+      if (dropdownBtn) {
+        const categoryLabels = { 'all': '全部', 'plant': '绿植', 'soil': '土壤', 'adoption': '认养' };
+        dropdownBtn.textContent = categoryLabels[type] || '筛选';
+      }
+      
+      loadWarehouse();
+    }
+
+    // 分类筛选
+    function filterCategory(type) {
+      selectCategory(type);
+    }
+
+    function toggleRecycleView() {
+      currentStatusView = currentStatusView === 'stored' ? 'discarded' : 'stored';
+      // update button appearance
+      try {
+        const btn = document.getElementById('toggleRecycleBtn');
+        if (currentStatusView === 'discarded') {
+          btn.classList.add('active');
+          btn.innerHTML = '<i class="fas fa-trash-restore"></i>';
+          btn.title = '显示已删除（回收站）';
+          // show clear button
+          const clearBtn = document.getElementById('clearRecycleBtn');
+          if (clearBtn) clearBtn.style.display = 'inline-block';
+        } else {
+          btn.classList.remove('active');
+          btn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+          btn.title = '显示回收站';
+          const clearBtn = document.getElementById('clearRecycleBtn');
+          if (clearBtn) clearBtn.style.display = 'none';
+        }
+      } catch (e) {}
+      loadWarehouse();
+    }
+
+    // 加载仓库物品并以格子形式渲染（像游戏背包，动态调整格子数量）
+    // 默认显示20个格子，根据物品数量动态调整
+    const MIN_SLOTS = 20;
+    const SLOTS_PER_ROW = 5; // 每行5个格子
+    
+    // 以库存形式显示兼职任务（竖状滑动列表）
+    async function loadTasksAsInventory() {
+      const container = document.getElementById('warehouse-grid');
+      
+      container.innerHTML = `
+        <div class="inventory-tasks-list" style="
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding: 10px 0;
+          max-height: 480px;
+          overflow-y: auto;
+        ">
+          <div id="tasks-loading" class="text-center text-muted py-4">
+            <div class="spinner-border spinner-border-sm text-warning"></div>
+            <span class="ms-2">加载中...</span>
+          </div>
+          <div id="tasks-container" style="display:none;"></div>
+          <div id="tasks-empty" class="text-center text-muted py-4" style="display:none;">
+            <i class="fas fa-briefcase fa-3x text-muted mb-2"></i>
+            <p class="mb-0">暂无进行中的兼职任务</p>
+            <small class="text-muted">快去问答区接单吧！</small>
+          </div>
+        </div>
+      `;
+      
+      const loading = document.getElementById('tasks-loading');
+      const tasksContainer = document.getElementById('tasks-container');
+      const empty = document.getElementById('tasks-empty');
+      
+      try {
+        const res = await fetch('/api/qa/my/tasks/', { credentials: 'same-origin' });
+        const data = await res.json();
+        const tasks = data.tasks || [];
+        
+        loading.style.display = 'none';
+        
+        if (tasks.length === 0) {
+          tasksContainer.style.display = 'none';
+          empty.style.display = 'block';
+          return;
+        }
+        
+        empty.style.display = 'none';
+        tasksContainer.style.display = 'block';
+        
+        let html = '';
+        tasks.forEach(task => {
+          const statusClass = task.status === 'accepted' ? 'status-accepted' : 'status-in_progress';
+          const statusText = task.status_display;
+          const rewardText = task.reward_money ? `¥${task.reward_money}` : '未设置';
+          const createdAt = task.created_at || '';
+          
+          html += `
+            <div class="inventory-task-card" onclick="showTaskDetail(${task.task.id})" style="
+              background: linear-gradient(135deg, #fff9e6 0%, #fff5d6 100%);
+              border: 1px solid #ffd54f;
+              border-radius: 12px;
+              padding: 16px;
+              cursor: pointer;
+              transition: all 0.2s ease;
+              display: flex;
+              align-items: center;
+              gap: 12px;
+            " onmouseover="this.style.transform='translateX(4px)';this.style.boxShadow='0 4px 12px rgba(255, 213, 79, 0.4)'" onmouseout="this.style.transform='translateX(0)';this.style.boxShadow='none'">
+              <div class="task-icon" style="
+                width: 48px;
+                height: 48px;
+                background: linear-gradient(135deg, #ffb300, #ff8f00);
+                border-radius: 10px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+              ">
+                <i class="fas fa-briefcase" style="color: white; font-size: 20px;"></i>
+              </div>
+              <div class="task-info" style="flex: 1; min-width: 0;">
+                <div style="
+                  font-weight: 600;
+                  color: #f57c00;
+                  font-size: 15px;
+                  margin-bottom: 6px;
+                  white-space: nowrap;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                ">
+                  ${escapeHtml(task.task.title)}
+                </div>
+                <div style="
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  font-size: 12px;
+                  color: #666;
+                ">
+                  <span style="color: #4caf50; font-weight: 600;">
+                    <i class="fas fa-coins me-1"></i>${rewardText}
+                  </span>
+                  <span>
+                    <i class="fas fa-clock me-1"></i>${createdAt}
+                  </span>
+                </div>
+              </div>
+              <div class="task-status" style="flex-shrink: 0;">
+                <span class="task-status-badge" style="
+                  display: inline-block;
+                  padding: 4px 12px;
+                  border-radius: 20px;
+                  font-size: 12px;
+                  font-weight: 500;
+                  background: ${task.status === 'accepted' ? '#e3f2fd' : '#fff3e0'};
+                  color: ${task.status === 'accepted' ? '#1976d2' : '#f57c00'};
+                ">${statusText}</span>
+              </div>
+            </div>
+          `;
+        });
+        
+        tasksContainer.innerHTML = html;
+      } catch (e) {
+        console.error('加载兼职任务失败:', e);
+        loading.innerHTML = '<span class="text-danger">加载失败，请刷新重试</span>';
+      }
+    }
+    
+    // 显示兼职任务详情
+    async function showTaskDetail(taskId) {
+      const modalId = 'taskDetailModal';
+      const modalHtml = `
+        <div class="modal fade" id="${modalId}" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="fas fa-briefcase me-2"></i>兼职任务详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body" id="${modalId}-body">
+                <div class="text-center py-3">
+                  <div class="spinner-border text-warning"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      // 移除已存在的模态框
+      const existingModal = document.getElementById(modalId);
+      if (existingModal) existingModal.remove();
+      
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      const modalEl = document.getElementById(modalId);
+      const modal = new bootstrap.Modal(modalEl);
+      modal.show();
+      
+      // 获取任务详情
+      try {
+        const res = await fetch('/api/qa/my/tasks/', { credentials: 'same-origin' });
+        const data = await res.json();
+        const tasks = data.tasks || [];
+        const task = tasks.find(t => t.id === taskId);
+        const body = document.getElementById(`${modalId}-body`);
+        
+        if (!task) {
+          body.innerHTML = '<div class="text-muted">未找到任务详情</div>';
+          return;
+        }
+        
+        const statusClass = task.status === 'accepted' ? 'badge bg-primary' : 'badge bg-warning text-dark';
+        
+        body.innerHTML = `
+          <div class="task-detail">
+            <h5 class="mb-3 text-warning">
+              <i class="fas fa-clipboard-check me-2"></i>
+              ${escapeHtml(task.task.title)}
+            </h5>
+            
+            <div class="card bg-light mb-3">
+              <div class="card-body">
+                <p class="mb-0">${escapeHtml(task.task.content) || '暂无任务描述'}</p>
+              </div>
+            </div>
+            
+            <div class="row">
+              <div class="col-6 mb-2">
+                <strong><i class="fas fa-money-bill-wave me-1 text-success"></i>报酬：</strong>
+                <span class="text-success fw-bold">¥${task.reward_money || 0}</span>
+              </div>
+              <div class="col-6 mb-2">
+                <strong><i class="fas fa-user me-1"></i>发布者：</strong>
+                ${escapeHtml(task.task.publisher_name)}
+              </div>
+              <div class="col-6 mb-2">
+                <strong><i class="fas fa-phone me-1 text-primary"></i>联系方式：</strong>
+                ${escapeHtml(task.task.publisher_contact)}
+              </div>
+              <div class="col-6 mb-2">
+                <strong><i class="fas fa-clock me-1"></i>接单时间：</strong>
+                ${task.created_at}
+              </div>
+              <div class="col-12">
+                <strong><i class="fas fa-info-circle me-1"></i>状态：</strong>
+                <span class="${statusClass}">${task.status_display}</span>
+              </div>
+            </div>
+            
+            ${task.status === 'in_progress' ? `
+              <div class="mt-3 text-center">
+                <button class="btn btn-success" onclick="completeTask(${task.task.id})">
+                  <i class="fas fa-check-circle me-1"></i>完成任务
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } catch (e) {
+        body.innerHTML = '<div class="text-danger">加载失败</div>';
+      }
+      
+      modalEl.addEventListener('hidden.bs.modal', () => modalEl.remove());
+    }
+    
+    // 完成兼职任务
+    async function completeTask(taskId) {
+      if (!confirm('确认完成任务？')) return;
+      
+      try {
+        const res = await fetch('/api/qa/tasks/complete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task_id: taskId }),
+          credentials: 'same-origin'
+        });
+        const data = await res.json();
+        
+        if (data.message) {
+          alert(data.message);
+        }
+        
+        // 刷新列表
+        const modal = bootstrap.Modal.getInstance(document.getElementById('taskDetailModal'));
+        if (modal) modal.hide();
+        loadMyTasks();
+      } catch (e) {
+        alert('操作失败');
+      }
+    }
+    
+    async function loadWarehouse() {
+      try {
+        // 禁止缓存，避免移除/恢复后普通刷新仍看到旧列表
+        const statusQuery = currentStatusView === 'all' ? '' : `?status=${encodeURIComponent(currentStatusView)}`;
+        const bust = (statusQuery.includes('?') ? '&' : '?') + '_=' + Date.now();
+        const res = await fetch('/api/warehouse/items/' + statusQuery + bust, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+        });
+        const data = await res.json();
+        const container = document.getElementById('warehouse-grid');
+        
+        // 获取物品列表（只显示商城物品）
+        const allItems = (data && data.items) ? data.items : [];
+        
+        // 筛选：只保留商城来源的物品
+        let filteredItems = allItems.filter(it => isGreenShopWarehouseItem(it));
+        
+        // 按分类筛选
+        if (currentInventoryFilter && currentInventoryFilter !== 'all') {
+          filteredItems = filteredItems.filter(it => {
+            const category = (it.product && it.product.category || '').toLowerCase();
+            if (currentInventoryFilter === 'plant') {
+              return category.includes('plant') && !category.includes('soil');
+            } else if (currentInventoryFilter === 'soil') {
+              return category.includes('soil');
+            } else if (currentInventoryFilter === 'adoption') {
+              return category.includes('adoption') || category.includes('name') || category.includes('命名');
+            }
+            return true;
+          });
+        }
+
+        // 计算需要的格子数量：最少20个，最多根据物品数量动态调整
+        const itemCount = filteredItems.length;
+        const maxSlots = Math.max(MIN_SLOTS, Math.ceil(itemCount / SLOTS_PER_ROW) * SLOTS_PER_ROW);
+        
+        // 渲染物品格子 + 空格子占位
+        container.innerHTML = renderSlotsWithItems(filteredItems, maxSlots);
+      } catch (e) {
+        console.warn("加载仓库失败:", e);
+        const container = document.getElementById("warehouse-grid");
+        if (container) container.innerHTML = '<div class="text-muted">加载失败，请稍后重试</div>';
+      }
+    }
+    
+    // 渲染固定数量的格子，包含物品
+    function renderSlotsWithItems(items, maxSlots) {
+      let html = '';
+      const itemCount = items.length;
+      
+      for (let i = 0; i < maxSlots; i++) {
+        if (i < itemCount) {
+          // 渲染物品格子
+          const it = items[i];
+          const name = (it.product && it.product.name) ? it.product.name : '物品';
+          const category = (it.product && it.product.category) ? it.product.category : '';
+          const qtyFromMeta = (it.metadata && (it.metadata.quantity || it.metadata.qty)) ? (it.metadata.quantity || it.metadata.qty) : 1;
+          const qty = it.quantity || qtyFromMeta || 1;
+
+          let icon = 'fa-box';
+          if (category.toLowerCase().includes('plant')) icon = 'fa-seedling';
+          else if (category.toLowerCase().includes('soil')) icon = 'fa-mountain';
+          else if (category.toLowerCase().includes('name') || category.toLowerCase().includes('命名')) icon = 'fa-tree';
+
+          const imgHtml = (it.product && it.product.image) ? `<img src="${it.product.image}" alt="${name}" style="width:100%;height:60%;object-fit:cover;border-radius:6px;">` : `<i class="fas ${icon} icon"></i>`;
+
+          // 确定来源类型 - 统一显示为"商城购买"
+          const srcRaw = (it.metadata && it.metadata.source) ? it.metadata.source : '';
+          // 如果包含 shop_buy 或 shop_order，都显示为"商城购买"
+          let src = srcRaw;
+          if (srcRaw && (srcRaw === 'shop_buy' || srcRaw.includes('shop_buy') || srcRaw === 'shop_order' || srcRaw.includes('shop_order'))) {
+            src = 'shop_buy';
+          }
+          const srcLabelMap = { shop_buy: '商城购买', flea_market: '跳蚤市场', resources: '学习资料', lostfound: '失物招领', shop_order: '商城订单' };
+          const srcLabel = srcLabelMap[src] || (src ? '商城购买' : '未知来源');
+          
+          // 确定跳转链接和点击行为
+          let originHref = `#`;
+          let clickHandler = `openSlotModal(${it.id})`; // 默认打开弹窗
+          
+          if (it.product && it.product.id) {
+            // 商城商品 -> 跳转到商城并定位到该商品
+            originHref = `/shop/?item=${it.product.id}`;
+            clickHandler = `window.location.href='${originHref}'`;
+          } else if (it.metadata && it.metadata.flea_item_id) {
+            // 跳蚤市场商品 -> 跳转到商品详情页
+            originHref = `/flea-market/items/${it.metadata.flea_item_id}/`;
+            clickHandler = `window.location.href='${originHref}'`;
+          } else if (it.metadata && it.metadata.resource_id) {
+            // 学习资料 -> 打开预览
+            originHref = '#';
+            clickHandler = `openResourcePreview(${it.metadata.resource_id})`;
+          } else if (it.metadata && it.metadata.lostfound_id) {
+            // 失物招领 -> 跳转到失物招领页面
+            originHref = `/lostfound/?id=${it.metadata.lostfound_id}`;
+            clickHandler = `window.location.href='${originHref}'`;
+          }
+
+          html += `
+            <div class="slot" role="button" onclick="${clickHandler}" data-item-id="${it.id}" title="${name}">
+              <div class="name">${name}</div>
+              ${imgHtml}
+              <div class="qty">${qty}</div>
+              <div style="position:absolute; left:6px; bottom:6px;">
+                <span class="badge bg-light text-dark">${srcLabel}</span>
+              </div>
+              <div class="slot-actions" style="position:absolute; top:6px; right:6px; display:flex; gap:4px;">
+                ${it.status === 'discarded' ? `
+                  <button class="btn btn-sm btn-restore" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation(); restoreWarehouseItem(${it.id});">恢复</button>
+                  <button class="btn btn-sm btn-delete" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation(); permanentDeleteConfirm(${it.id});">删除</button>
+                ` : `
+                  <button class="btn btn-sm btn-use" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation(); useWarehouseItem(${it.id}, '${category}');">使用</button>
+                  <button class="btn btn-sm btn-remove" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation(); discardWarehouseItem(${it.id});">移除</button>
+                `}
+              </div>
+            </div>
+          `;
+        } else {
+          // 渲染空格子占位符
+          html += `
+            <div class="slot empty-slot" style="background: linear-gradient(180deg, #f8fafc, #f1f5f9); border: 2px dashed #cbd5e1;" title="空格子">
+              <div class="empty-slot-icon">
+                <i class="fas fa-plus text-muted" style="opacity:0.3;"></i>
+              </div>
+            </div>
+          `;
+        }
+      }
+      return html;
+    }
+    
+    // 渲染空状态（没有物品时）
+    function renderEmptySlots(count) {
+      let html = '';
+      // 计算需要的格子数量
+      const maxSlots = Math.max(MIN_SLOTS, Math.ceil(count / SLOTS_PER_ROW) * SLOTS_PER_ROW);
+      for (let i = 0; i < maxSlots; i++) {
+        html += `
+          <div class="slot empty-slot" style="background: linear-gradient(180deg, #f8fafc, #f1f5f9); border: 2px dashed #cbd5e1;" title="空格子">
+            <div class="empty-slot-icon">
+              <i class="fas fa-plus text-muted" style="opacity:0.3;"></i>
+            </div>
+          </div>
+        `;
+      }
+      return html;
+    }
+
+    // 打开格子的详情模态（显示物品信息并提供使用/丢弃）
+    function openSlotModal(itemId) {
+      // 复用已有 use/discard API 路径
+      const item = null; // not used locally; backend will resolve by id
+      const modalHtml = `
+        <div class="modal fade" id="slotModal" tabindex="-1">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">物品详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <p>正在加载物品信息...</p>
+              </div>
+              <div class="modal-footer" id="slotModalFooter">
+                <button class="btn btn-close-modal" data-bs-dismiss="modal">关闭</button>
+                <button class="btn btn-delete-main" id="slotDiscardBtn">删除</button>
+                <button class="btn btn-use-main" id="slotUseBtn">使用</button>
+                <button class="btn btn-story-main" id="slotStoryBtn" style="display:none;"><i class="fas fa-book"></i> 编辑故事</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 移除已有并添加
+      const existing = document.getElementById('slotModal');
+      if (existing) existing.remove();
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      const modalEl = document.getElementById('slotModal');
+      const modal = new bootstrap.Modal(modalEl);
+      modal.show();
+
+      // 加载物品详情（简单使用后端可用的仓库列表查找该 id）
+      (async function(){
+        try {
+          const res = await fetch('/api/warehouse/items/', { credentials: 'same-origin' });
+          const json = await res.json();
+          const item = (json.items || []).find(x => x.id === itemId);
+          const body = modalEl.querySelector('.modal-body');
+          if (!item) {
+            body.innerHTML = '<div class="text-muted">未找到物品</div>';
+            modalEl.querySelector('#slotUseBtn').disabled = true;
+            modalEl.querySelector('#slotDiscardBtn').disabled = true;
+            return;
+          }
+          const meta = item.metadata || {};
+          const source = meta.source || (item.product ? 'shop_buy' : 'other');
+          const qty = item.quantity || meta.quantity || meta.qty || 1;
+
+          // Build source-specific content
+          let detailsHtml = '';
+          // Title / main line
+          const title = (item.product && item.product.name) || meta.title || '物品';
+          detailsHtml += `<div><strong>${title}</strong></div>`;
+
+          // Category / source badge
+          const categoryText = (item.product && item.product.category) ? item.product.category : (meta.category || '');
+          detailsHtml += `<div class="text-muted small">${categoryText}</div>`;
+
+          // Quantity and source - 统一显示为"商城购买"
+          const srcRawModal = (meta && meta.source) ? meta.source : '';
+          let srcModal = srcRawModal;
+          if (srcRawModal && (srcRawModal === 'shop_buy' || srcRawModal.includes('shop_buy') || srcRawModal === 'shop_order' || srcRawModal.includes('shop_order'))) {
+            srcModal = 'shop_buy';
+          }
+          const srcLabelMapModal = { shop_buy: '商城购买', flea_market: '跳蚤市场', resources: '学习资料', lostfound: '失物招领', shop_order: '商城订单' };
+          const srcDisplay = srcLabelMapModal[srcModal] || (srcModal ? '商城购买' : '未知来源');
+          detailsHtml += `<div class="mt-2 text-muted small">来源：${srcDisplay}</div>`;
+
+          // Source specific fields & origin link
+          let originHref = `/my/?focus=${item.id}`;
+          if (meta.shop_order_id) {
+            detailsHtml += `<div class="mt-2">订单号：${meta.order_number || meta.shop_order_id}</div>`;
+            originHref = `/shop/orders/${meta.shop_order_id}/`;
+          } else if (meta.flea_item_id) {
+            detailsHtml += `<div class="mt-2">跳蚤商品：${meta.title || ''}</div>`;
+            originHref = `/flea-market/items/${meta.flea_item_id}/`;
+          } else if (meta.resource_id) {
+            detailsHtml += `<div class="mt-2">资料：${meta.title || ''}</div>`;
+            originHref = `/api/resources/${meta.resource_id}/preview/`;
+          } else if (meta.lostfound_id) {
+            detailsHtml += `<div class="mt-2">失物条目：${meta.title || ''}</div>`;
+            originHref = `/lostfound/?id=${meta.lostfound_id}`;
+          } else if (item.product && item.product.id) {
+            originHref = `/shop/?item=${item.product.id}`;
+          }
+
+          body.innerHTML = detailsHtml;
+
+          // attach handlers with source-aware behavior
+          const useBtn = modalEl.querySelector('#slotUseBtn');
+          const discardBtn = modalEl.querySelector('#slotDiscardBtn');
+
+          // Default: hide use button for non-plant and non-soil sources
+          let usable = false;
+          const categoryLower = (categoryText || '').toLowerCase();
+          if (categoryLower.includes('plant')) usable = true;
+          if (categoryLower.includes('soil')) usable = true;
+          if (categoryLower.includes('name') || categoryLower.includes('命名')) usable = true;
+          if (source === 'shop_buy' && categoryLower.includes('plant')) usable = true;
+
+          if (!usable) {
+            useBtn.style.display = 'none';
+          } else {
+            useBtn.style.display = 'inline-block';
+          }
+
+          useBtn.onclick = () => {
+            modal.hide();
+            try { loadWarehouse(); } catch (e) {}
+            useWarehouseItem(itemId, categoryText);
+          };
+
+          // 检查是否是已使用的土壤，显示编辑故事按钮
+          const storyBtn = modalEl.querySelector('#slotStoryBtn');
+          if (storyBtn && item.status === 'used' && categoryLower.includes('soil')) {
+            // 获取用户已购买的土壤区域
+            try {
+              const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+              const soilRes = await fetch('/api/soil-areas/', {
+                credentials: 'same-origin',
+                headers: { 'X-CSRFToken': csrfToken || '' }
+              });
+              if (soilRes.ok) {
+                const resData = await soilRes.json();
+                if (resData.success && resData.areas) {
+                  const currentUserId = parseInt('{{ request.user.id }}') || '{{ request.user.id }}';
+                  // 找到当前用户购买的土壤区域
+                  const userSoils = resData.areas.filter(area => 
+                    area.planted_by && (area.planted_by === currentUserId || area.planted_by === '{{ request.user.id }}')
+                  );
+                  if (userSoils && userSoils.length > 0) {
+                    storyBtn.style.display = 'inline-block';
+                    storyBtn.onclick = () => {
+                      modal.hide();
+                      // 跳转到第一个土壤区域的故事编辑页面
+                      window.location.href = `/green-shop/story/${userSoils[0].id}/edit/`;
+                    };
+                  }
+                }
+              }
+            } catch (e) {
+              console.warn('获取土壤信息失败', e);
+            }
+          }
+
+          discardBtn.onclick = () => {
+            modal.hide();
+            if (confirm('确定要删除该条目？它将进入回收站，可在“显示回收站”中恢复。')) discardWarehouseItem(itemId);
+          };
+
+          // Add a small "查看来源" link under modal to open origin
+          const originLink = document.createElement('div');
+          originLink.className = 'mt-3 text-end';
+          if (meta.resource_id) {
+            originLink.innerHTML = `<button class="btn btn-sm btn-preview-resource" onclick="event.stopPropagation(); openResourcePreview(${meta.resource_id});"><i class="fas fa-eye me-1"></i>预览资料</button>`;
+          } else if (meta.shop_order_id) {
+            originLink.innerHTML = `<button class="btn btn-sm btn-view-order" onclick="event.stopPropagation(); openOrderModal(${meta.shop_order_id});"><i class="fas fa-file-alt me-1"></i>查看订单</button>`;
+          } else {
+            originLink.innerHTML = `<a href="${originHref}" class="btn btn-sm btn-view-origin" onclick="event.stopPropagation();"><i class="fas fa-external-link-alt me-1"></i>查看来源</a>`;
+          }
+          body.appendChild(originLink);
+
+          // 如果是跳蚤商品，尝试获取详细信息（包含卖家联系方式等）
+          if (meta.flea_item_id) {
+            (async function() {
+              try {
+                const res = await fetch(`/api/flea-market/items/${meta.flea_item_id}/`);
+                if (!res.ok) return;
+                const data = await res.json().catch(()=>null);
+                const itemData = (data && data.item) ? data.item : data;
+                if (!itemData) return;
+                let extraHtml = '';
+                if (itemData.price) extraHtml += `<div class="mt-2">价格：${itemData.price}</div>`;
+                if (itemData.seller && itemData.seller.username) extraHtml += `<div class="mt-2">卖家：${itemData.seller.username}</div>`;
+                if (itemData.contact_info) extraHtml += `<div class="mt-2">联系方式：${itemData.contact_info}</div>`;
+                if (extraHtml) {
+                  const extraDiv = document.createElement('div');
+                  extraDiv.className = 'mt-2';
+                  extraDiv.innerHTML = extraHtml;
+                  body.appendChild(extraDiv);
+                }
+              } catch (e) { console.warn('加载跳蚤商品详情失败', e); }
+            })();
+          }
+
+          // 如果是订单来源，显示更详细的订单信息（snapshot 中可能包含 total_price/order_number）
+          if (meta.shop_order_id) {
+            (function() {
+              try {
+                const ordInfo = meta;
+                const ordHtml = `<div class="mt-2">订单号：${ordInfo.order_number || ordInfo.shop_order_id || ''}</div><div class="mt-2">总价：${ordInfo.total_price || ''}</div>`;
+                const ordDiv = document.createElement('div');
+                ordDiv.className = 'mt-2';
+                ordDiv.innerHTML = ordHtml;
+                body.appendChild(ordDiv);
+              } catch (e) {}
+            })();
+          }
+        } catch (e) {
+          const body = modalEl.querySelector('.modal-body');
+          if (body) body.innerHTML = '<div class="text-muted">加载失败</div>';
+        }
+      })();
+    }
+
+    async function discardWarehouseItem(itemId) {
+      if (!confirm('确定要删除该条目？它将进入回收站，可在“显示回收站”中恢复。')) return;
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        const resp = await fetch(`/api/warehouse/items/${itemId}/use/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+          body: JSON.stringify({ action: 'discard' })
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        alert('已丢弃');
+        await loadWarehouse();
+      } catch (e) {
+        alert('操作失败：' + e.message);
+      }
+    }
+
+    async function restoreWarehouseItem(itemId) {
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        const resp = await fetch(`/api/warehouse/items/${itemId}/use/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+          body: JSON.stringify({ action: 'restore' })
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        const data = await resp.json().catch(()=>({}));
+        alert(data.message || '已恢复');
+        await loadWarehouse();
+      } catch (e) {
+        alert('恢复失败：' + e.message);
+      }
+    }
+
+    function permanentDeleteConfirm(itemId) {
+      if (!confirm('确认永久删除？该操作不可恢复。')) return;
+      permanentDeleteWarehouseItem(itemId);
+    }
+
+    async function permanentDeleteWarehouseItem(itemId) {
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        const resp = await fetch(`/api/warehouse/items/${itemId}/use/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+          body: JSON.stringify({ action: 'permanent' })
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        const data = await resp.json().catch(()=>({}));
+        alert(data.message || '已永久删除');
+        await loadWarehouse();
+      } catch (e) {
+        alert('永久删除失败：' + e.message);
+      }
+    }
+
+    async function emptyRecycleBin() {
+      if (!confirm('确认清空回收站？所有已删除条目将被永久删除，无法恢复。')) return;
+      try {
+        // fetch discarded items
+        const res = await fetch('/api/warehouse/items/?status=discarded', { credentials: 'same-origin' });
+        const json = await res.json().catch(()=>({items:[]}));
+        const items = json.items || [];
+        for (const it of items) {
+          await fetch(`/api/warehouse/items/${it.id}/use/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value},
+            body: JSON.stringify({ action: 'permanent' })
+          });
+        }
+        alert('回收站已清空');
+        await loadWarehouse();
+      } catch (e) {
+        alert('清空回收站失败：' + e.message);
+      }
+    }
+
+    // 使用仓库物品
+    // - naming/命名 -> 打开地图选择树木命名（优先检查）
+    // - plant -> 创建命名并分享故事的模态框
+    // - soil -> 打开地图选择区域种植
+    function useWarehouseItem(itemId, category) {
+      const cat = (category || '').toLowerCase();
+      
+      // 优先检查命名权（包含 name 或 命名）
+      if (cat.includes('name') || cat.includes('命名')) {
+        window.pendingWarehouseItemId = itemId;
+        showNamingOptions();
+        return;
+      }
+      
+      // 然后检查绿植
+      if (cat.includes('plant')) {
+        // 创建命名并分享故事的模态框
+        const modalHtml = `
+          <div class="modal fade" id="namePlantModal" tabindex="-1">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h5 class="modal-title">命名绿植</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">绿植别名（可选）</label>
+                    <input type="text" class="form-control" id="plantAliasInput" placeholder="为您的绿植取一个好听的名字">
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">绿植故事（可选）</label>
+                    <textarea class="form-control" id="plantStoryInput" rows="4" placeholder="写下您与这棵绿植的故事...（可以之后在编辑中完善）"></textarea>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="shareStoryInput">
+                    <label class="form-check-label" for="shareStoryInput">
+                      同时分享到故事墙
+                    </label>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                  <button type="button" class="btn btn-primary" onclick="confirmNamePlant(${itemId})">确认</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // 移除已存在的模态框
+        const existingModal = document.getElementById('namePlantModal');
+        if (existingModal) existingModal.remove();
+
+        // 添加新模态框
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        // 显示模态框
+        const modal = new bootstrap.Modal(document.getElementById('namePlantModal'));
+        modal.show();
+        return;
+      }
+      
+      // 检查土壤
+      if (cat.includes('soil')) {
+        window.pendingWarehouseItemId = itemId;
+        showPlantingOptions(null);
+        return;
+      }
+      
+      // 其他类型
+      alert('当前类型不支持直接使用，请在商城或我的页面处理');
+    }
+    
+    // 显示命名选项（树命名权）
+    function showNamingOptions() {
+      // 打开地图页面让用户选择要命名的树木
+      window.location.href = '/shop/?action=name';
+    }
+
+    // 确认命名绿植
+    async function confirmNamePlant(itemId) {
+      const alias = document.getElementById('plantAliasInput').value;
+      const story = document.getElementById('plantStoryInput').value;
+      const shareStory = document.getElementById('shareStoryInput').checked;
+
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        const resp = await fetch(`/api/warehouse/items/${itemId}/use/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+          body: JSON.stringify({ action: 'adopt', name: alias, story, is_shared: shareStory })
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(()=>({message: resp.statusText}));
+          throw new Error(err.message || '命名失败');
+        }
+
+        const data = await resp.json();
+        bootstrap.Modal.getInstance(document.getElementById('namePlantModal')).hide();
+        alert(data.message || '命名成功！');
+        try { loadWarehouse(); loadProfile(); } catch(e){}
+      } catch (e) {
+        alert('操作失败：' + e.message);
+      }
+    }
+
     // 编辑绿植
-    function editPlant(plantId, alias, story, isShared) {
+    function editPlant(plantId, alias, story, isShared, image) {
       // 创建编辑模态框
       const modalHtml = `
         <div class="modal fade" id="editPlantModal" tabindex="-1">
@@ -278,16 +1586,34 @@
               <div class="modal-body">
                 <div class="mb-3">
                   <label class="form-label">绿植别名（可选）</label>
-                  <input type="text" class="form-control" id="plantAlias" placeholder="为您的绿植取一个好听的名字" value="${alias}">
+                  <input type="text" class="form-control" id="plantAlias" placeholder="为您的绿植取一个好听的名字" value="${alias || ''}">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">绿植图片</label>
+                  <div class="d-flex align-items-center gap-3">
+                    <div class="avatar-upload" onclick="document.getElementById('plantImageInput').click()" style="position: relative; cursor: pointer;">
+                      <img id="plantImagePreview" src="${image || ''}" class="rounded" width="60" height="60" style="object-fit: cover; background-color: #f0f0f0;" onerror="this.src='https://via.placeholder.com/60x60/eee/999?text=?'" onload="this.style.opacity=1">
+                      <div class="avatar-overlay" style="border-radius: 8px;">
+                        <i class="fas fa-camera text-white"></i>
+                      </div>
+                    </div>
+                    <input type="file" id="plantImageInput" accept="image/*" style="display: none;" onchange="previewPlantImage(this)">
+                    <div>
+                      <button class="btn btn-outline-primary btn-sm" onclick="document.getElementById('plantImageInput').click()">
+                        <i class="fas fa-upload me-1"></i>上传图片
+                      </button>
+                      <small class="text-muted d-block mt-1">支持 JPG/PNG，最大2MB</small>
+                    </div>
+                  </div>
                 </div>
                 <div class="mb-3">
                   <label class="form-label">绿植故事</label>
-                  <textarea class="form-control" id="plantStory" rows="5" placeholder="写下您与这棵绿植的故事...">${story}</textarea>
+                  <textarea class="form-control" id="plantStory" rows="5" placeholder="写下您与这棵绿植的故事...">${story || ''}</textarea>
                 </div>
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="shareStory" ${isShared ? 'checked' : ''}>
                   <label class="form-check-label" for="shareStory">
-                    分享到商城故事墙（其他用户可以在绿色商城中看到您的故事）
+                    <i class="fas fa-share-alt text-success"></i> 分享到故事墙（分享后其他用户可以在故事墙看到您的故事）
                   </label>
                 </div>
               </div>
@@ -306,9 +1632,337 @@
 
       // 添加新模态框
       document.body.insertAdjacentHTML('beforeend', modalHtml);
+      
+      // 存储原始图片URL到隐藏字段
+      const modal = document.getElementById('editPlantModal');
+      if (modal) {
+        const originalImageInput = document.createElement('input');
+        originalImageInput.type = 'hidden';
+        originalImageInput.id = 'originalPlantImage';
+        originalImageInput.value = image || '';
+        modal.querySelector('.modal-body').appendChild(originalImageInput);
+      }
 
       // 显示模态框
-      const modal = new bootstrap.Modal(document.getElementById('editPlantModal'));
+      const bsModal = new bootstrap.Modal(document.getElementById('editPlantModal'));
+      bsModal.show();
+    }
+    
+    // 预览绿植图片
+    function previewPlantImage(input) {
+      const file = input.files[0];
+      if (!file) return;
+      
+      // 验证文件大小 (最大2MB)
+      if (file.size > 2 * 1024 * 1024) {
+        alert('图片大小不能超过2MB');
+        input.value = '';
+        return;
+      }
+      
+      // 验证文件类型
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        alert('只支持 JPEG、PNG、GIF、WebP 格式的图片');
+        input.value = '';
+        return;
+      }
+      
+      // 预览图片
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const preview = document.getElementById('plantImagePreview');
+        if (preview) {
+          preview.src = e.target.result;
+          preview.style.opacity = '1';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    
+    // 上传绿植图片到服务器
+    async function uploadPlantImage(file) {
+      const formData = new FormData();
+      formData.append('image', file);
+      
+      try {
+        const res = await fetch('/api/my/plants/upload-image/', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({message: '上传失败'}));
+          throw new Error(err.message || '上传失败');
+        }
+        
+        const data = await res.json();
+        return data.image_url;
+      } catch (e) {
+        console.error('上传图片失败:', e);
+        throw e;
+      }
+    }
+
+    // 资料预览（在模态中加载，不跳页）- 使用后端API获取预览内容
+    async function openResourcePreview(resourceId) {
+      try {
+        const modalId = 'resourcePreviewModal';
+        const existing = document.getElementById(modalId);
+        if (existing) existing.remove();
+
+        const modalHtml = `
+          <div class="modal fade" id="${modalId}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width:900px;">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h5 class="modal-title">资料预览</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="${modalId}-body" style="min-height:400px; max-height:70vh; overflow-y:auto; background:#f8f9fa;">
+                  <div class="text-center text-muted py-4">
+                    <div class="spinner-border mb-2"></div>
+                    <div>正在加载预览...</div>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <a id="${modalId}-download" href="#" target="_blank" class="btn btn-primary"><i class="fas fa-download me-1"></i>下载文件</a>
+                  <button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        const modalEl = document.getElementById(modalId);
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+
+        // 调用后端预览API
+        const res = await fetch(`/api/resources/${resourceId}/preview/`, { method: 'GET', credentials: 'same-origin' });
+        const json = await res.json().catch(() => ({}));
+        const body = document.getElementById(`${modalId}-body`);
+        const downloadBtn = document.getElementById(`${modalId}-download`);
+        
+        if (!res.ok || !json.success) {
+          body.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle me-2"></i>${json.message || '加载失败'}</div>`;
+          return;
+        }
+
+        const previewType = json.preview_type || 'text';
+        const title = json.title || '资料';
+        const description = json.description || '';
+        const fileUrl = json.file_url || '';
+        const fileExt = json.file_ext || '';
+        
+        // 设置下载链接
+        if (fileUrl) {
+          const fullUrl = fileUrl.startsWith('http') ? fileUrl : window.location.origin + fileUrl;
+          downloadBtn.href = fullUrl;
+          downloadBtn.style.display = 'inline-block';
+        } else {
+          downloadBtn.style.display = 'none';
+        }
+
+        // 根据预览类型渲染内容
+        let contentHtml = '';
+        
+        if (previewType === 'pdf' && fileUrl) {
+          // PDF 使用 object 显示
+          const fullUrl = fileUrl.startsWith('http') ? fileUrl : window.location.origin + fileUrl;
+          contentHtml = `
+            <div class="pdf-preview-container">
+              <div class="alert alert-info mb-2">
+                <i class="fas fa-file-pdf me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-secondary ms-2">PDF</span>
+              </div>
+              <div style="background:white; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <object data="${fullUrl}" type="application/pdf" width="100%" height="550">
+                  <div class="text-center py-4">
+                    <i class="fas fa-file-pdf fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">您的浏览器不支持直接预览PDF</p>
+                    <a href="${fullUrl}" target="_blank" class="btn btn-primary btn-sm">在新窗口打开</a>
+                  </div>
+                </object>
+              </div>
+              <div class="mt-2 text-center">
+                <a href="${fullUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="fas fa-external-link-alt me-1"></i>在新窗口打开</a>
+                <a href="${fullUrl}" download="${title}.pdf" class="btn btn-outline-primary btn-sm"><i class="fas fa-download me-1"></i>下载PDF</a>
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'image' && json.preview_data) {
+          // 图片直接显示
+          contentHtml = `
+            <div class="image-preview-container">
+              <div class="alert alert-info mb-2">
+                <i class="fas fa-image me-2"></i>
+                <strong>${title}</strong>
+              </div>
+              <div style="background:white; padding:10px; border-radius:8px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <img src="${json.preview_data}" class="img-fluid" style="max-width:100%; max-height:60vh;" alt="${title}">
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'word' && json.preview_html) {
+          // Word 文档显示转换后的 HTML
+          contentHtml = `
+            <div class="word-preview-container">
+              <div class="alert alert-primary mb-2">
+                <i class="fas fa-file-word me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-primary ms-2">Word</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                ${json.preview_html}
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'excel' && json.preview_html) {
+          // Excel 显示 HTML 表格
+          contentHtml = `
+            <div class="excel-preview-container">
+              <div class="alert alert-success mb-2">
+                <i class="fas fa-file-excel me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-success ms-2">Excel</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1); overflow-x:auto;">
+                ${json.preview_html}
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'text' && json.preview_html) {
+          // 文本显示
+          contentHtml = `
+            <div class="text-preview-container">
+              <div class="alert alert-secondary mb-2">
+                <i class="fas fa-file-alt me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-secondary ms-2">文本</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                ${json.preview_html}
+              </div>
+            </div>
+          `;
+        } else {
+          // 其他类型或不支持
+          contentHtml = `
+            <div class="alert alert-warning">
+              <i class="fas fa-exclamation-triangle me-2"></i>
+              <strong>${title}</strong>
+              <p class="mb-0 mt-2">${json.message || `暂不支持预览 ${fileExt.toUpperCase()} 格式`}</p>
+            </div>
+          `;
+        }
+
+        body.innerHTML = contentHtml;
+
+      } catch (e) {
+        console.error('加载资料预览失败', e);
+        const modalBody = document.getElementById('resourcePreviewModal-body');
+        if (modalBody) {
+          modalBody.innerHTML = `
+            <div class="alert alert-danger">
+              <i class="fas fa-times-circle me-2"></i>
+              加载失败：${e.message}
+            </div>
+          `;
+        }
+      }
+    }
+
+    // 订单详情模态（在模态内加载我的订单列表并找到指定订单）
+    async function openOrderModal(orderId) {
+      try {
+        const modalId = 'orderPreviewModal';
+        const existing = document.getElementById(modalId);
+        if (existing) existing.remove();
+
+        const modalHtml = `
+          <div class="modal fade" id="${modalId}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h5 class="modal-title">订单详情</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="${modalId}-body">
+                  <div class="text-center text-muted py-4"><div class="spinner-border" role="status"></div></div>
+                </div>
+                <div class="modal-footer">
+                  <button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        const modalEl = document.getElementById(modalId);
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+
+        // 调用后台订单列表接口并在结果中查找订单
+        const res = await fetch('/api/shop/orders/', { credentials: 'same-origin' });
+        const json = await res.json().catch(()=>({orders:[]}));
+        const orders = json.orders || [];
+        const order = orders.find(o => String(o.id) === String(orderId));
+        const body = document.getElementById(`${modalId}-body`);
+        if (!order) {
+          body.innerHTML = `<div class="text-muted">未找到订单 ${orderId}</div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div><strong>订单号：</strong>${order.order_number || order.id}</div>
+          <div class="mt-2"><strong>商品：</strong>${order.product?.name || ''}</div>
+          <div class="mt-2"><strong>数量：</strong>${order.quantity}</div>
+          <div class="mt-2"><strong>总价：</strong>${order.total_price}</div>
+          <div class="mt-2"><strong>状态：</strong>${order.status}</div>
+          <div class="mt-3 text-end"><a href="/shop/" class="btn btn-sm btn-outline-primary">在商城查看</a></div>
+        `;
+      } catch (e) {
+        console.error('加载订单详情失败', e);
+        const modalBody = document.getElementById('orderPreviewModal-body');
+        if (modalBody) modalBody.innerHTML = `<div class="text-danger">加载失败：${e.message}</div>`;
+      }
+    }
+
+    // 查看认养详情（模态）
+    function viewAdoption(adoptionId) {
+      const list = window.myAdoptions || [];
+      const item = list.find(x => x.id === adoptionId);
+      if (!item) {
+        alert('未找到该认养记录');
+        return;
+      }
+      const modalHtml = `
+        <div class="modal fade" id="viewAdoptionModal" tabindex="-1">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">认养详情：${item.name}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <p><strong>位置：</strong>${item.location || '—'}</p>
+                <p><strong>品种：</strong>${item.species || '—'}</p>
+                <p><strong>状态：</strong>${item.status || '—'}</p>
+                <p><strong>到期：</strong>${item.expires_at || '—'}</p>
+              </div>
+              <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button class="btn btn-primary" onclick="window.location.href='/shop/'">在商城中查看</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const existing = document.getElementById('viewAdoptionModal');
+      if (existing) existing.remove();
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      const modal = new bootstrap.Modal(document.getElementById('viewAdoptionModal'));
       modal.show();
     }
 
@@ -317,19 +1971,53 @@
       const alias = document.getElementById('plantAlias').value;
       const story = document.getElementById('plantStory').value;
       const isShared = document.getElementById('shareStory').checked;
+      
+      // 获取图片
+      let image = '';
+      const imageInput = document.getElementById('plantImageInput');
+      const originalImageInput = document.getElementById('originalPlantImage');
+      const originalImage = originalImageInput ? originalImageInput.value : '';
+      
+      if (imageInput && imageInput.files && imageInput.files[0]) {
+        // 有新图片，先上传
+        try {
+          image = await uploadPlantImage(imageInput.files[0]);
+        } catch (e) {
+          alert('图片上传失败：' + e.message);
+          return;
+        }
+      } else {
+        // 没有新图片，保持原图片
+        image = originalImage;
+      }
 
       try {
         const res = await fetch(api.updatePlant, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ plant_id: plantId, alias, story, is_shared: isShared })
+          body: JSON.stringify({ 
+            plant_id: plantId, 
+            alias, 
+            story, 
+            image,
+            is_shared: isShared
+          })
         });
 
-        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        
+        if (!res.ok) {
+          throw new Error(data.message || data.error || '保存失败');
+        }
 
-        alert('绿植信息更新成功！');
+        if (typeof Utils !== 'undefined' && Utils.showNotification) {
+          Utils.showNotification('绿植信息更新成功！', 'success');
+        } else {
+          alert('绿植信息更新成功！');
+        }
+        
         bootstrap.Modal.getInstance(document.getElementById('editPlantModal')).hide();
-        loadPlants(); // 重新加载绿植列表
+        loadMyPlantsForManagement(); // 重新加载绿植列表
 
       } catch (e) {
         alert('保存失败：' + e.message);
@@ -339,6 +2027,63 @@
     // 查看绿植故事
     function viewStory(plantName, story) {
       alert(`${plantName}的故事：\n\n${story}`);
+    }
+
+    // 切换是否分享到故事墙
+    async function toggleShare(plantId, btn) {
+      const isCurrentlyShared = btn.classList.contains('btn-success');
+      const newShared = !isCurrentlyShared;
+
+      // Optimistic UI
+      btn.disabled = true;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 正在更新...`;
+
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        const resp = await fetch('/api/my/plants/update/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({ plant_id: plantId, is_shared: newShared })
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(text || '更新失败');
+        }
+
+        // update UI
+        btn.classList.toggle('btn-success', newShared);
+        btn.classList.toggle('btn-outline-secondary', !newShared);
+        btn.innerHTML = `<i class="fas fa-share-alt me-1"></i> <span>${newShared ? '已分享' : '分享到故事墙'}</span>`;
+
+        // 局部更新 - 只更新当前绿植的状态，不需要重新加载整个列表
+        // 更新内存中的数据
+        const plantCard = btn.closest('.plant-story-card');
+        if (plantCard) {
+          const storyText = plantCard.querySelector('.story-text');
+          if (storyText) {
+            storyText.style.display = newShared ? 'block' : 'none';
+          }
+        }
+
+        // 更新筛选后的列表计数
+        const plantsWithStory = allMyPlants.filter(p => p.story && p.story.trim());
+        const countBadge = document.getElementById('plant-story-count');
+        if (countBadge) countBadge.textContent = plantsWithStory.length;
+
+        // 通知其他页面刷新故事墙（通过BroadcastChannel）- 只在故事墙打开时通知
+        // 移除直接刷新"我的"页面的操作，因为当前页面状态已经更新
+      } catch (e) {
+        console.error('更新失败', e);
+        alert('更新失败，请稍后重试');
+        btn.innerHTML = originalHtml;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     // 加载用户土壤
@@ -369,6 +2114,13 @@
           </div>
         `).join("");
 
+        // 更新统计中待种植数（独立卡片）
+        try {
+          const pending = soil.filter(s => s.status === 'awaiting' || s.status === '待种植' || s.status === 'available').length;
+          const statPending = document.getElementById("stat-pending-soil");
+          if (statPending) statPending.textContent = pending;
+        } catch(e){}
+
       } catch (e) {
         console.warn("加载土壤失败:", e);
         document.getElementById("soil-container").innerHTML = '<div class="col-12 text-center text-muted">加载失败，请稍后重试</div>';
@@ -382,11 +2134,682 @@
       }
     }
 
-    // 初始化
-    document.addEventListener("DOMContentLoaded", () => {
+    // 页面加载时同时加载故事管理列表
+
+    // 加载侧栏故事（简化版，使用平台的 plant-stories 接口）
+    async function loadMyStories() {
+      try {
+        const res = await fetch(api.plantStories + '?t=' + Date.now(), { credentials: 'same-origin' });
+        const stories = await res.json().catch(() => []);
+        const box = document.getElementById('my-stories-container');
+        const loading = document.getElementById('my-stories-loading');
+        if (loading) loading.style.display = 'none';
+        if (!box) return;
+        box.style.display = 'block';
+        if (!stories || stories.length === 0) {
+          box.innerHTML = '<div class="text-center text-muted py-3">暂无故事</div>';
+          return;
+        }
+        box.innerHTML = stories.slice(0,6).map(s => {
+          const isOwn = window.currentUserId && String(window.currentUserId) === String(s.user_id);
+          return `
+          <div class="story-card-simple mb-3 p-2 bg-light rounded">
+            <div class="d-flex align-items-center mb-2">
+              <img src="${s.user_avatar || 'https://via.placeholder.com/32x32/ffb6c1/ffffff?text=用户'}" class="rounded-circle me-2" width="32" height="32">
+              <div class="flex-grow-1">
+                <small class="fw-bold">${s.user_name}</small><br>
+                <small class="text-muted">${s.plant_date || ''}</small>
+              </div>
+            </div>
+            <div class="d-flex mb-2">
+              <img src="${s.plant_image || ''}" class="rounded me-2" width="50" height="50" style="object-fit: cover;">
+              <div class="flex-grow-1">
+                <small class="text-success fw-bold d-block">${s.plant_alias || s.plant_name || ''}</small>
+                <small class="text-muted">${(s.story || '').length > 60 ? (s.story || '').substring(0,60) + '...' : (s.story || '')}</small>
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <div><small class="text-muted">${s.likes || 0} ❤</small></div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-outline-primary" onclick="viewStory('${s.plant_alias || s.plant_name || ''}', '${(s.story||'').replace(/'/g,"\\'").replace(/`/g,'\\`')}')">查看</button>
+                ${isOwn ? `<button class="btn btn-sm btn-outline-secondary" onclick="editPlant(${s.plant_id || (s.id && s.id.split('_')[1]) || 'null'}, '${(s.plant_alias||'').replace(/'/g,"\\'")}', '${(s.story||'').replace(/'/g,"\\'").replace(/`/g,'\\`')}', ${s.is_shared ? 'true' : 'false'})">编辑</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `}).join('');
+      } catch (e) {
+        console.error('加载侧栏故事失败:', e);
+        const loading = document.getElementById('my-stories-loading');
+        if (loading) loading.textContent = '加载失败';
+      }
+    }
+    
+    // 加载我的所有绿植（统一管理）
+    let allMyPlants = [];
+    let currentPlantFilter = 'all';
+
+    async function loadMyPlantsForManagement() {
+      try {
+        const res = await fetch('/api/my/plants/?t=' + Date.now(), { credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({ plants: [], can_share_story: false }));
+        
+        const loading = document.getElementById('plant-stories-loading');
+        const container = document.getElementById('plant-stories-container');
+        const empty = document.getElementById('plant-stories-empty');
+        const countBadge = document.getElementById('plant-story-count');
+        const reqAlert = document.getElementById('share-requirement');
+        
+        if (loading) loading.style.display = 'none';
+        
+        allMyPlants = data.plants || [];
+        const canShare = data.can_share_story || false;
+        
+        // 显示分享条件提示
+        if (reqAlert) {
+          reqAlert.style.display = canShare ? 'none' : 'block';
+        }
+        
+        // 更新数量统计：角标与列表一致，显示「我的」绿植/土壤总数量
+        if (countBadge) countBadge.textContent = allMyPlants.length;
+        
+        renderPlantStories(allMyPlants);
+      } catch (e) {
+        console.error('加载绿植列表失败:', e);
+        const loading = document.getElementById('plant-stories-loading');
+        if (loading) loading.textContent = '加载失败';
+      }
+    }
+    
+    // 筛选绿植故事
+    function filterPlantStories(filter, btn) {
+      currentPlantFilter = filter;
+      // 更新按钮状态 - 使用更精确的选择器
+      const filterBtns = document.querySelectorAll('#plant-stories-container ~ .d-flex .btn, .plant-story-card + .d-flex .btn');
+      filterBtns.forEach(b => {
+        b.classList.remove('active', 'btn-primary', 'btn-success', 'btn-secondary');
+        b.classList.add('btn-outline-primary');
+      });
+      // 移除点击按钮的outline样式，添加选中状态的实心样式
+      btn.classList.remove('btn-outline-primary', 'btn-outline-success', 'btn-outline-secondary');
+      if (filter === 'all') {
+        btn.classList.add('btn-primary', 'active');
+      } else if (filter === 'shared') {
+        btn.classList.add('btn-success', 'active');
+      } else if (filter === 'draft') {
+        btn.classList.add('btn-secondary', 'active');
+      }
+      
+      let filtered = allMyPlants;
+      if (filter === 'shared') {
+        filtered = allMyPlants.filter(p => p.is_shared === true || p.is_shared === "true");
+      } else if (filter === 'draft') {
+        filtered = allMyPlants.filter(p => !(p.is_shared === true || p.is_shared === "true"));
+      }
+      renderPlantStories(filtered);
+    }
+    
+    // 渲染绿植故事列表（显示所有已购土壤区域，包括没有故事的）
+    function renderPlantStories(plants) {
+      const container = document.getElementById('plant-stories-container');
+      const empty = document.getElementById('plant-stories-empty');
+      
+      // 显示所有植物，无论是否有故事
+      if (plants.length === 0) {
+        if (container) container.style.display = 'none';
+        if (empty) empty.style.display = 'block';
+        return;
+      }
+      
+      if (empty) empty.style.display = 'none';
+      if (container) container.style.display = 'block';
+      
+      let html = '';
+      plants.forEach(plant => {
+        const isShared = plant.is_shared === true || plant.is_shared === "true";
+        const hasStory = plant.story && plant.story.trim();
+        const areaId = plant.area_id || plant.id; // 使用 area_id 或 id
+        
+        const typeLabel = (plant.product_type === 'naming_right') ? '命名权·取别名' : '种植权·编故事';
+        const statusBadge = hasStory 
+          ? (isShared 
+              ? '<span class="badge bg-success me-1" style="font-size: 0.65rem;"><i class="fas fa-check-circle"></i>已分享</span>'
+              : '<span class="badge bg-secondary me-1" style="font-size: 0.65rem;"><i class="fas fa-edit"></i>草稿</span>')
+          : '<span class="badge bg-warning text-dark me-1" style="font-size: 0.65rem;"><i class="fas fa-pen"></i>待编辑</span>';
+        
+        const defaultPlantImg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='45' height='45' viewBox='0 0 45 45'%3E%3Crect fill='%23e8f5e9' width='45' height='45' rx='8'/%3E%3Ctext x='50%25' y='55%25' font-size='20' text-anchor='middle' dominant-baseline='middle'%3E🌱%3C/text%3E%3C/svg%3E";
+        const plantImgSrc = plant.image && plant.image.trim() ? plant.image : defaultPlantImg;
+        
+        html += `
+          <div class="plant-story-card mb-2 p-2 border rounded ${isShared ? 'border-success bg-success bg-opacity-5' : ''}" id="plant-card-${plant.id}">
+            <div class="d-flex align-items-center">
+              <img src="${plantImgSrc}" class="rounded me-2" width="45" height="45" style="object-fit: cover; background-color: #e8f5e9;" onerror="this.src='${defaultPlantImg}'; this.onerror=null;">
+              <div style="flex: 1; min-width: 0;">
+                <div class="d-flex align-items-center mb-1 flex-wrap">
+                  <span class="fw-bold text-success me-2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;">
+                    ${plant.alias || plant.name || '未命名'}
+                  </span>
+                  <span class="badge bg-light text-dark border me-1" style="font-size: 0.6rem;">${typeLabel}</span>
+                  ${statusBadge}
+                </div>
+                <small class="text-muted" style="font-size: 0.75rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                  ${hasStory ? (plant.story.substring(0, 50) + (plant.story.length > 50 ? '...' : '')) : (plant.location || '点击编辑按钮添加故事')}
+                </small>
+                <div class="mt-1">
+                  <small class="text-muted"><i class="fas fa-heart text-danger"></i> ${plant.likes || 0} <i class="fas fa-coins text-warning ml-2"></i> ${plant.reward_total || 0}</small>
+                </div>
+              </div>
+              <div class="d-flex gap-1 ms-2">
+                ${hasStory ? `<button class="btn btn-sm btn-outline-primary py-1" onclick="viewPlantStory(${plant.id}, '${(plant.alias||'').replace(/'/g,"\\'")}', '${(plant.story||'').replace(/'/g,"\\'")}')" title="查看">
+                  <i class="fas fa-eye"></i>
+                </button>` : ''}
+                <button class="btn btn-sm btn-outline-secondary py-1" onclick="goToEditStory(${areaId})" title="编辑故事">
+                  <i class="fas fa-edit"></i>
+                </button>
+                ${hasStory ? `<button class="btn btn-sm ${isShared ? 'btn-success' : 'btn-outline-secondary'} py-1" onclick="togglePlantShare(${plant.id}, this)" title="${isShared ? '取消分享' : '分享到故事墙'}">
+                  <i class="fas ${isShared ? 'fa-eye-slash' : 'fa-share-alt'}"></i>
+                </button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      
+      if (container) container.innerHTML = html;
+    }
+
+    // 打开故事编辑弹窗
+    async function goToEditStory(areaId) {
+      // 查找对应的植物数据
+      const plant = allMyPlants.find(p => (p.area_id || p.id) == areaId);
+      const productType = plant?.product_type || 'planting_right';
+      const isNamingRight = productType === 'naming_right';
+
+      // 获取已有的信息
+      let storyTitle = '';
+      let storyContent = '';
+      let treeName = '';
+      let treeSpecies = '';
+      let areaName = plant?.alias || plant?.name || '我的绿植';
+
+      try {
+        const res = await fetch(`/api/soil-areas/${areaId}/`);
+        if (res.status === 404) {
+          alert('该绿植不在校园地图中，无法编辑。仅支持编辑从绿色商城地图购买的土壤/命名权。');
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.area) {
+            storyTitle = data.area.story_title || '';
+            storyContent = data.area.story_content || '';
+            treeName = data.area.tree_name || '';
+            treeSpecies = data.area.tree_species || '';
+            areaName = data.area.tree_name || data.area.name || areaName;
+          }
+        }
+      } catch (e) {
+        console.warn('获取信息失败:', e);
+      }
+
+      // 移除旧的编辑故事模态框
+      const existingModal = document.getElementById('editStoryModal');
+      if (existingModal) existingModal.remove();
+      // 只移除编辑故事模态框相关的背景遮罩，不影响其他弹窗
+      const existingBackdrops = document.querySelectorAll('#editStoryModal ~ .modal-backdrop');
+      existingBackdrops.forEach(el => el.remove());
+
+      // 根据类型决定弹窗标题和样式
+      const modalTitle = isNamingRight
+        ? '<i class="fas fa-tree me-2"></i>树木命名'
+        : '<i class="fas fa-pen-fancy me-2"></i>编辑我的绿植故事';
+      const modalHeaderBg = isNamingRight
+        ? 'linear-gradient(135deg, #ff9800 0%, #ffc107 100%)'
+        : 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
+      const areaInfoClass = isNamingRight ? 'alert alert-warning' : 'alert alert-info';
+      const areaInfoIcon = isNamingRight ? 'fa-tree text-warning' : 'fa-info-circle';
+      const areaInfoText = isNamingRight ? '为这棵已有的树取一个专属别名' : '记录你与这片绿色的故事';
+
+      // 命名权表单
+      const namingForm = `
+        <div id="form-naming" class="mb-3">
+          <div class="mb-3">
+            <label class="form-label"><i class="fas fa-tag me-1"></i>树木别名</label>
+            <input type="text" class="form-control" id="editTreeAlias" placeholder="给你的树取个名字，例如：希望之树、友谊树..." maxlength="30" value="${escapeHtml(treeName)}">
+            <small class="text-muted">别名最多30字，将显示在地图上</small>
+          </div>
+          <div class="mb-2">
+            <label class="form-label"><i class="fas fa-leaf me-1"></i>品种（可选）</label>
+            <input type="text" class="form-control" id="editTreeSpecies" placeholder="例如：樱花树、银杏、桂花..." maxlength="50" value="${escapeHtml(treeSpecies)}">
+          </div>
+        </div>
+      `;
+
+      // 种植权表单
+      const plantingForm = `
+        <div id="form-planting">
+          <div class="mb-3">
+            <label class="form-label"><i class="fas fa-heading me-1"></i>故事标题</label>
+            <input type="text" class="form-control" id="editStoryTitle" placeholder="给你的故事起个标题..." maxlength="200" value="${escapeHtml(storyTitle)}">
+            <small class="text-muted">最多200字</small>
+          </div>
+          <div class="mb-2">
+            <label class="form-label"><i class="fas fa-book-open me-1"></i>故事内容</label>
+            <textarea class="form-control" id="editStoryContent" rows="6" placeholder="写下你与这片绿色的故事...">${escapeHtml(storyContent)}</textarea>
+            <small class="text-muted">支持换行，尽情表达</small>
+          </div>
+        </div>
+      `;
+
+      // 创建编辑模态框
+      const modalHtml = `
+        <div class="modal fade" id="editStoryModal" tabindex="-1" data-bs-backdrop="static" style="z-index: 2000;">
+          <div class="modal-dialog modal-dialog-centered modal-md">
+            <div class="modal-content">
+              <div class="modal-header" style="background: ${modalHeaderBg}; color: white;">
+                <h5 class="modal-title">${modalTitle}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <!-- 区域信息 -->
+                <div class="${areaInfoClass} py-2 mb-3">
+                  <i class="fas ${areaInfoIcon} me-2"></i>
+                  <strong>${escapeHtml(areaName)}</strong>
+                  <small class="text-muted ms-2">${areaInfoText}</small>
+                </div>
+
+                <form id="editStoryForm">
+                  ${isNamingRight ? namingForm : plantingForm}
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                  <i class="fas fa-times me-1"></i>取消
+                </button>
+                <button type="button" class="btn ${isNamingRight ? 'btn-warning' : 'btn-success'}" id="saveStoryBtn">
+                  <i class="fas fa-save me-1"></i>${isNamingRight ? '保存别名' : '保存故事'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+      // 绑定保存按钮事件
+      document.getElementById('saveStoryBtn').addEventListener('click', async function() {
+        let payload = {};
+        if (isNamingRight) {
+          const alias = document.getElementById('editTreeAlias').value.trim();
+          const species = document.getElementById('editTreeSpecies').value.trim();
+          if (!alias) { alert('请输入树木别名'); return; }
+          payload = { tree_name: alias, tree_species: species };
+        } else {
+          const title = document.getElementById('editStoryTitle').value.trim();
+          const content = document.getElementById('editStoryContent').value.trim();
+          if (!title || !content) { alert('请填写标题和内容'); return; }
+          payload = { title, content, images: [] };
+        }
+
+        const saveBtn = this;
+        const originalText = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>保存中...';
+
+        try {
+          const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+          const response = await fetch(`/api/soil-areas/${areaId}/story/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (response.ok) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editStoryModal'));
+            modal.hide();
+            alert('保存成功！');
+            loadMyPlantsForManagement();
+          } else {
+            let msg = '保存失败，请重试';
+            if (response.status === 404) {
+              msg = '该绿植不在校园地图中，无法编辑。';
+            } else {
+              try {
+                const data = await response.json();
+                if (data.error) msg = data.error;
+              } catch (e) {}
+            }
+            alert(msg);
+          }
+        } catch (error) {
+          console.error('保存失败:', error);
+          alert('保存失败，请重试');
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = originalText;
+        }
+      });
+
+      const modal = new bootstrap.Modal(document.getElementById('editStoryModal'));
+      modal.show();
+
+      document.getElementById('editStoryModal').addEventListener('hidden.bs.modal', function() {
+        this.remove();
+      });
+    }
+    
+    // 查看单个绿植故事
+    function viewPlantStory(plantId, alias, story) {
+      const modalHtml = `
+        <div class="modal fade" id="viewPlantStoryModal" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-seedling me-2"></i>${alias || '绿植'}的故事</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="p-3 bg-light rounded">
+                  ${story.split('\\n').map(p => p.trim() ? `<p class="mb-2">${escapeHtml(p)}</p>` : '').join('')}
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      const existingModal = document.getElementById('viewPlantStoryModal');
+      if (existingModal) existingModal.remove();
+      
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      const modal = new bootstrap.Modal(document.getElementById('viewPlantStoryModal'));
+      modal.show();
+      
+      document.getElementById('viewPlantStoryModal').addEventListener('hidden.bs.modal', function() {
+        this.remove();
+      });
+    }
+    
+    // 切换绿植故事分享状态
+    async function togglePlantShare(plantId, btn) {
+      const originalHtml = btn.innerHTML;
+      const originalClass = btn.className;
+      
+      try {
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        
+        // 先获取当前状态（添加时间戳防止缓存）
+        const res = await fetch('/api/my/plants/?t=' + Date.now(), { credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({ plants: [] }));
+        const plants = data.plants || [];
+        const plant = plants.find(p => p.id === plantId);
+        
+        if (!plant) {
+          throw new Error('绿植不存在');
+        }
+        
+        const currentShared = plant.is_shared === true || plant.is_shared === "true";
+        const newShared = !currentShared;
+        
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+        
+        // 调用更新 API
+        const updateRes = await fetch('/api/my/plants/update/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({
+            plant_id: plantId,
+            alias: plant.alias || '',
+            story: plant.story || '',
+            is_shared: newShared
+          })
+        });
+        
+        if (!updateRes.ok) {
+          throw new Error('更新失败');
+        }
+        
+        // 更新按钮状态（立即反馈 - 乐观更新）
+        btn.innerHTML = `<i class="fas ${newShared ? 'fa-eye-slash' : 'fa-share-alt'}"></i>`;
+        btn.classList.remove('btn-success', 'btn-outline-secondary');
+        btn.classList.add(newShared ? 'btn-success' : 'btn-outline-secondary');
+        btn.title = newShared ? '取消分享' : '分享到故事墙';
+        
+        // 局部更新当前绿植的状态
+        const plantCard = document.getElementById(`plant-card-${plantId}`);
+        if (plantCard) {
+          // 更新状态标签
+          const statusBadge = plantCard.querySelector('.badge');
+          if (statusBadge) {
+            statusBadge.className = newShared 
+              ? 'badge bg-success me-1' 
+              : 'badge bg-secondary me-1';
+            statusBadge.innerHTML = newShared 
+              ? '<i class="fas fa-check-circle"></i>已分享'
+              : '<i class="fas fa-edit"></i>草稿';
+          }
+          // 更新卡片整体样式
+          if (newShared) {
+            plantCard.classList.add('border-success', 'bg-success', 'bg-opacity-5');
+          } else {
+            plantCard.classList.remove('border-success', 'bg-success', 'bg-opacity-5');
+          }
+        }
+
+        // 更新筛选后的列表计数
+        const plantsWithStory = allMyPlants.filter(p => p.story && p.story.trim());
+        const countBadge = document.getElementById('plant-story-count');
+        if (countBadge) countBadge.textContent = plantsWithStory.length;
+        
+        // 通知其他页面刷新故事墙（通过BroadcastChannel和localStorage）
+        try {
+          // 1. 通过 BroadcastChannel 发送
+          const channel = new BroadcastChannel('plant_story_channel');
+          const broadcastData = {
+            type: 'story_shared_changed',
+            userId: window.currentUserId,
+            plantId: plantId,
+            isShared: newShared
+          };
+          channel.postMessage(broadcastData);
+          channel.close();
+
+          // 2. 同时通过 localStorage 存储（作为备选方案）
+          const storageData = {
+            type: 'story_shared_changed',
+            userId: window.currentUserId,
+            plantId: plantId,
+            isShared: newShared,
+            ts: Date.now()
+          };
+          localStorage.setItem('plant_story_sync', JSON.stringify(storageData));
+        } catch (e) {
+          console.warn('广播通知失败:', e);
+        }
+        
+        const msg = newShared ? '已分享到故事墙' : '已取消分享';
+        if (typeof Utils !== 'undefined' && Utils.showNotification) {
+          Utils.showNotification(msg, 'success');
+        } else {
+          alert(msg);
+        }
+      } catch (e) {
+        console.error('更新失败:', e);
+        btn.innerHTML = originalHtml;
+        btn.className = originalClass;
+        alert('操作失败，请稍后重试');
+      } finally {
+        // 确保按钮状态正确
+        if (btn.innerHTML.includes('fa-spinner')) {
+          // 如果还在加载中，恢复原始状态
+          btn.innerHTML = originalHtml;
+          btn.className = originalClass;
+        }
+      }
+    }
+    
+    // 删除绿植故事
+    async function deletePlantStory(plantId, plantName) {
+      // 确认删除
+      if (!confirm(`确定要删除"${plantName}"的故事吗？此操作不可恢复！`)) {
+        return;
+      }
+      
+      try {
+        const res = await fetch(api.deletePlant, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plant_id: plantId })
+        });
+        
+        const data = await res.json();
+        
+        if (!res.ok) {
+          throw new Error(data.message || '删除失败');
+        }
+        
+        // 删除成功，从UI中移除该卡片
+        const card = document.getElementById(`plant-card-${plantId}`);
+        if (card) {
+          card.style.transition = 'all 0.3s ease';
+          card.style.opacity = '0';
+          card.style.transform = 'translateX(50px)';
+          setTimeout(() => {
+            // 只更新计数，不需要重新加载整个列表
+            const plantsWithStory = allMyPlants.filter(p => p.story && p.story.trim());
+            const countBadge = document.getElementById('plant-story-count');
+            if (countBadge) countBadge.textContent = plantsWithStory.length;
+          }, 300);
+        }
+        
+        // 通知其他页面刷新故事墙（通过BroadcastChannel）
+        try {
+          const channel = new BroadcastChannel('plant_story_channel');
+          channel.postMessage({
+            type: 'story_deleted',
+            userId: window.currentUserId,
+            plantId: plantId
+          });
+          channel.close();
+        } catch (e) {
+          console.warn('广播通知失败:', e);
+        }
+        
+        if (typeof Utils !== 'undefined' && Utils.showNotification) {
+          Utils.showNotification('删除成功', 'success');
+        } else {
+          alert('删除成功');
+        }
+      } catch (e) {
+        console.error('删除失败:', e);
+        alert('删除失败：' + e.message);
+      }
+    }
+    
+    // ===== 每日签到相关（与 student_dashboard.html 保持一致）=====
+    function getNavCsrfToken() {
+      return document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    }
+    function markCheckinModalHandledThisSession() {
+      try { sessionStorage.setItem('checkinModalHandledSession', '1'); } catch (e) { /* ignore */ }
+    }
+    function applyCheckinCardState(checkedIn) {
+      // 「我的」页没有签到卡片，暂不做 UI 更新
+    }
+    async function loadCheckinStatus() {
+      try {
+        const response = await fetch('/api/checkin/status/', { credentials: 'same-origin', cache: 'no-store' });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || data.success === false) {
+          // API 失败时返回对象，表示未签到（让用户可以签到）
+          return { checked_in_today: false, success: true };
+        }
+        return data;
+      } catch (e) {
+        // 网络错误时返回未签到状态
+        return { checked_in_today: false, success: true };
+      }
+    }
+    function showDailyCheckinModal() {
+      const el = document.getElementById('dailyCheckinModal');
+      if (!el || typeof bootstrap === 'undefined') return;
+      new bootstrap.Modal(el).show();
+    }
+    async function handleCheckin() {
+      try {
+        const response = await fetch('/api/checkin/', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getNavCsrfToken() }
+        });
+        const data = await response.json();
+        if (data.success) {
+          alert(data.message);
+          markCheckinModalHandledThisSession();
+          const inst = bootstrap.Modal.getInstance(document.getElementById('dailyCheckinModal'));
+          if (inst) inst.hide();
+          const newCoin = (data.total_coins !== undefined && data.total_coins !== null)
+            ? data.total_coins
+            : data.coin;
+          if (newCoin !== undefined && newCoin !== null) {
+            const navCoin = document.getElementById('nav-coin');
+            if (navCoin) navCoin.textContent = newCoin;
+            const navStatCoin = document.getElementById('nav-stat-coin');
+            if (navStatCoin) navStatCoin.textContent = newCoin;
+          }
+          if (typeof window.updateNavbar === 'function') {
+            window.updateNavbar(true);
+          }
+        } else {
+          alert(data.message || '签到失败');
+        }
+      } catch (e) { alert('签到失败，请稍后重试'); }
+    }
+    async function maybeShowCheckinAfterLogin() {
+      const data = await loadCheckinStatus();
+      if (!data || data.checked_in_today) return;
+      let fromLogin = false;
+      try {
+        if (sessionStorage.getItem('showDailyCheckinPrompt') === '1') {
+          sessionStorage.removeItem('showDailyCheckinPrompt');
+          fromLogin = true;
+        }
+      } catch (e) { /* ignore */ }
+      if (!fromLogin) {
+        try { if (sessionStorage.getItem('checkinModalHandledSession') === '1') return; } catch (e) { /* ignore */ }
+      }
+      showDailyCheckinModal();
+    }
+    // ============================================================
+
+    // 页面加载时同时加载故事管理列表
+    document.addEventListener("DOMContentLoaded", async () => {
       loadProfile();
-      loadPlants();
-      loadSoil();
+
+      // 签到弹窗处理
+      const checkinModalEl = document.getElementById('dailyCheckinModal');
+      if (checkinModalEl) {
+        checkinModalEl.addEventListener('hidden.bs.modal', () => markCheckinModalHandledThisSession());
+      }
+      const checkinBtn = document.getElementById('dailyCheckinModalBtn');
+      if (checkinBtn) checkinBtn.addEventListener('click', () => handleCheckin());
+
+      // 直接加载商城仓库（默认显示全部）
+      loadWarehouse();
+
+      loadMyPlantsForManagement();
+
+      // 未签到则弹出签到窗口（会话内首次进入「我的」也弹）
+      maybeShowCheckinAfterLogin();
     });
   </script>
 </body>

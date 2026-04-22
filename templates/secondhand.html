@@ -3,65 +3,550 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="X-Frame-Options" content="DENY">
+  <meta http-equiv="X-XSS-Protection" content="1; mode=block">
   <title>跳蚤市场 - 校园小窝</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
   <style>
     body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:#555;}
-    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
-    .product-card{transition:transform .15s,box-shadow .15s;}
-    .product-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.1);}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;transition:box-shadow 0.3s ease;}
+    .card:hover{box-shadow:0 6px 20px rgba(0,0,0,0.1);}
+    .product-card{position:relative; overflow:hidden; transition:transform 0.3s ease;}
+    .product-card:hover{transform:translateY(-3px);}
+
+    /* 性能优化：减少重绘和回流 */
+    .product-image{will-change: auto;}
+    .favorite-btn{will-change: transform;}
+    .loading-spinner{will-change: transform;}
+    .product-image{height:200px; object-fit:cover; border-radius:12px 12px 0 0;}
+    .price-badge{background:linear-gradient(45deg, #007bff, #0056b3); color:white; padding:4px 8px; border-radius:12px; font-weight:600;}
+    .category-badge{background:#f8f9fa; color:#6c757d; padding:2px 6px; border-radius:8px; font-size:0.75rem;}
+    .favorite-btn{position:absolute; top:10px; right:10px; background:rgba(255,255,255,0.9); border:none; border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; transition:all 0.2s; color:#ccc;}
+    .favorite-btn i{color:#ccc;}
+    .favorite-btn:hover{background:white; transform:scale(1.1);}
+    .product-card .favorite-btn.active{background:#dc3545 !important; color:white !important;}
+    .product-card .favorite-btn.active i{color:white !important;}
+    .negotiable-tag{background:#28a745; color:white; font-size:0.7rem; padding:1px 4px; border-radius:4px; margin-left:4px;}
+    .stats{display:flex; gap:8px; font-size:0.8rem; color:#666; margin-top:6px;}
+    .stat-item{display:flex; align-items:center; gap:2px;}
+    .seller-info{display:flex; align-items:center; gap:6px; margin-top:8px;}
+    .seller-avatar{width:24px; height:24px; border-radius:50%; object-fit:cover;}
+    .seller-name{font-size:0.8rem; color:#666;}
+    .filter-section{background:#fff; border-radius:12px; padding:20px; border:1px solid #e9ecef;}
+    .search-input{position:relative;}
+    .search-icon{position:absolute; right:12px; top:50%; transform:translateY(-50%); color:#666;}
+    .type-filter .badge{cursor:pointer; transition:all 0.2s ease;}
+    .type-filter .badge:hover{transform:scale(1.05);}
+    .type-filter .badge.active{background-color: #0d6efd !important; color: white !important; border-color: #0d6efd !important;}
+    .type-filter .badge:not(.active){background-color: #f8f9fa !important; color: #6c757d !important; border-color: #dee2e6 !important;}
+    .loading-spinner{display:inline-block; width:20px; height:20px; border:2px solid #f3f3f3; border-radius:50%; border-top-color:#007bff; animation:spin 1s ease-in-out infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .modal-image{max-height:400px; width:auto; object-fit:contain;}
+    .contact-info{background:#f8f9fa; border-radius:8px; padding:12px; margin:10px 0;}
+    .trade-info{display:flex; justify-content:space-between; align-items:center; margin:10px 0;}
+    .trade-info-item{display:flex; align-items:center; gap:4px;}
+    .post-form .form-label{font-weight:600; color:#333;}
+    .image-upload-area{border:2px dashed #dee2e6; border-radius:8px; padding:20px; text-align:center; transition:all 0.3s; cursor:pointer;}
+    .image-upload-area:hover{border-color:#007bff; background:#f8f9fa;}
+    .image-preview{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+    .image-preview-item{position:relative; width:80px; height:80px; border-radius:6px; overflow:hidden;}
+    .image-preview-item img{width:100%; height:100%; object-fit:cover;}
+    .remove-image{position:absolute; top:2px; right:2px; background:#dc3545; color:white; border:none; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer;}
+    .order-status-badge{font-size:0.75rem;}
+    .order-status-badge.pending{background:#ffc107; color:#212529;}
+    .order-status-badge.confirmed{background:#17a2b8; color:white;}
+    .order-status-badge.completed{background:#28a745; color:white;}
+    .order-status-badge.cancelled{background:#dc3545; color:white;}
+
+    /* 商品列表容器 - 确保横向排列 */
+    #item-list {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      flex-direction: row !important;
+      margin-right: -12px;
+      margin-left: -12px;
+    }
+
+    #item-list > div {
+      flex: 0 0 33.333333%;
+      max-width: 33.333333%;
+      padding-right: 12px;
+      padding-left: 12px;
+      box-sizing: border-box;
+    }
+
+    @media (max-width: 992px) {
+      #item-list > div {
+        flex: 0 0 50%;
+        max-width: 50%;
+      }
+    }
+
+    @media (max-width: 768px) {
+      #item-list > div {
+        flex: 0 0 100%;
+        max-width: 100%;
+      }
+    }
+
+    /* 信誉等级样式 */
+    .reputation-badge{background:linear-gradient(135deg, #ffd700, #ffb700); color:#fff; padding:2px 6px; border-radius:8px; font-size:0.7rem; font-weight:600; text-shadow:0 1px 2px rgba(0,0,0,0.2);}
+    .reputation-badge i{margin-right:2px;}
+
+    /* 举报按钮样式 */
+    .item-actions{display:flex; justify-content:flex-end; width:100%;}
+    .item-actions .btn-link{font-size:0.75rem; text-decoration:none;}
+    .item-actions .btn-link:hover{text-decoration:underline;}
+
+    /* 举报模态框样式 */
+    .report-reason-item{padding:10px 15px; border:1px solid #dee2e6; border-radius:8px; margin-bottom:8px; cursor:pointer; transition:all 0.2s;}
+    .report-reason-item:hover{background:#f8f9fa; border-color:#007bff;}
+    .report-reason-item.selected{background:#e7f1ff; border-color:#007bff;}
+
+    /* 评价模态框样式 */
+    .rating-stars{display:flex; gap:8px; justify-content:center; margin:15px 0;}
+    .rating-stars .star{font-size:2rem; cursor:pointer; color:#dee2e6; transition:all 0.2s;}
+    .rating-stars .star:hover,
+    .rating-stars .star.active{color:#ffc107; transform:scale(1.1);}
+
+    /* 信誉详情展示 */
+    .reputation-detail{display:flex; gap:15px; padding:10px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;}
+    .reputation-score{flex:1; text-align:center;}
+    .reputation-score .score-value{font-size:1.5rem; font-weight:bold; color:#28a745;}
+    .reputation-score .score-label{font-size:0.75rem; color:#666;}
+
+    /* 小红书风格商品详情样式 */
+    .image-zoom-hint{
+      position:absolute;
+      bottom:10px;
+      right:10px;
+      background:rgba(0,0,0,0.6);
+      color:white;
+      padding:6px 12px;
+      border-radius:20px;
+      font-size:12px;
+      opacity:0;
+      transition:opacity 0.3s;
+    }
+    .main-image-container:hover .image-zoom-hint{opacity:1;}
+    .thumbnail-item img{transition:transform 0.3s;}
+    .thumbnail-item:hover img{transform:scale(1.05);}
+    
+    .section-title{
+      font-size:14px;
+      color:#999;
+      margin-bottom:10px;
+      text-transform:uppercase;
+      letter-spacing:1px;
+    }
+    
+    .description-text{
+      font-size:15px;
+      color:#333;
+      background:#fafafa;
+      padding:15px;
+      border-radius:8px;
+      margin:0;
+    }
+    
+    .specs-list{
+      background:#fafafa;
+      border-radius:8px;
+      padding:10px 15px;
+    }
+    .spec-item{
+      display:flex;
+      justify-content:space-between;
+      padding:8px 0;
+      border-bottom:1px solid #eee;
+    }
+    .spec-item:last-child{border-bottom:none;}
+    .spec-label{color:#999;}
+    .spec-value{color:#333;font-weight:500;}
+    
+    .trade-info{
+      background:#fafafa;
+      border-radius:8px;
+      padding:15px;
+    }
+    .trade-item{
+      padding:8px 0;
+    }
+    
+    .seller-section .section-title{margin-bottom:15px;}
+    .seller-name{
+      font-size:16px;
+      font-weight:600;
+      margin-bottom:5px;
+    }
+    .reputation-badge{
+      background:linear-gradient(135deg, #ffd700, #ffb700);
+      color:#fff;
+      padding:3px 8px;
+      border-radius:12px;
+      font-size:12px;
+    }
+    
+    .stats-section{
+      background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius:12px;
+      padding:15px;
+      color:white;
+    }
+    .stats-row{
+      background:rgba(255,255,255,0.1);
+      border-radius:8px;
+      padding:10px;
+    }
+    .stat-item{flex:1;}
+    .stat-value{font-size:18px;font-weight:600;}
+    .stat-label{font-size:12px;opacity:0.8;}
+    
+    .price-value{
+      color:#ee6666;
+    }
+    
+    .tags .badge{
+      font-weight:normal;
+      font-size:12px;
+      padding:6px 12px;
+    }
   </style>
 </head>
 <body>
   {% include "partials/nav.html" %}
 
+  <!-- 用户信息（隐藏） -->
+  <div id="user-info" data-user-id="{% if user.is_authenticated %}{{ user.id }}{% else %}0{% endif %}" data-username="{% if user.is_authenticated %}{{ user.username }}{% else %}匿名用户{% endif %}" style="display: none;"></div>
+
+  <!-- CSRF Token -->
+  {% csrf_token %}
+
   <div class="container">
-    <div class="row g-3">
-      <div class="col-lg-8">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="mb-0"><i class="fa-solid fa-recycle me-2"></i>二手列表</h5>
-          <button id="toggle-post" class="btn btn-outline-primary btn-sm">我要发布</button>
+    <div class="row g-4">
+      <div class="col-lg-10">
+        <!-- 页面标题和主要操作 -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div class="d-flex align-items-center gap-3">
+            <h4 class="mb-0"><i class="fas fa-recycle me-2 text-success"></i>跳蚤市场</h4>
+            <span class="badge bg-success">校园二手交易平台</span>
+          </div>
+          <div class="d-flex gap-2">
+            {% if user.is_authenticated %}
+            <button id="my-items" class="btn btn-outline-secondary btn-sm">
+              <i class="fas fa-user me-1"></i>我的商品
+            </button>
+            <button id="my-orders" class="btn btn-outline-info btn-sm">
+              <i class="fas fa-shopping-cart me-1"></i>我的订单
+            </button>
+            <button id="my-favorites" class="btn btn-outline-warning btn-sm">
+              <i class="fas fa-heart me-1"></i>我的收藏
+            </button>
+            {% endif %}
+            <button id="toggle-post" class="btn btn-success btn-sm">
+              <i class="fas fa-plus me-1"></i>发布商品
+            </button>
+          </div>
         </div>
 
-        <div id="post-box" class="card mb-3" style="display:none;">
+        <!-- 搜索和筛选区域 -->
+        <div class="card filter-section mb-4">
           <div class="card-body">
-            <h5 class="mb-3"><i class="fa-solid fa-plus me-2"></i>发布二手物品</h5>
-            <div class="row g-2 mb-2">
-              <div class="col-md-6"><input id="item-title" class="form-control" placeholder="标题，如：二手考研资料"></div>
-              <div class="col-md-3"><input id="item-price" class="form-control" placeholder="价格（元）" type="number" min="0"></div>
-              <div class="col-md-3"><input id="item-contact" class="form-control" placeholder="联系方式"></div>
+            <div class="row g-3">
+              <!-- 搜索 -->
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">搜索商品</label>
+                <div class="d-flex gap-2">
+                  <div class="search-input flex-grow-1">
+                    <input id="search-key" class="form-control form-control-sm" placeholder="商品标题、描述、品牌">
+                    <i class="fas fa-search search-icon"></i>
+                  </div>
+                  <button id="btn-search" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-search me-1"></i>搜索
+                  </button>
+                </div>
+              </div>
+
+              <!-- 分类筛选 -->
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">商品分类</label>
+                <select id="filter-category" class="form-select form-select-sm">
+                  <option value="">全部分类</option>
+                  <!-- 分类选项将在这里动态加载 -->
+                </select>
+              </div>
+
+              <!-- 商品成色 -->
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">商品成色</label>
+                <select id="filter-quality" class="form-select form-select-sm">
+                  <option value="">全部成色</option>
+                  <option value="new">全新</option>
+                  <option value="like_new">九成新</option>
+                  <option value="good">八成新</option>
+                  <option value="fair">六成新</option>
+                  <option value="poor">其他</option>
+                </select>
+              </div>
+
+              <!-- 价格范围 -->
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">价格范围</label>
+                <select id="filter-price-range" class="form-select form-select-sm">
+                  <option value="">全部价格</option>
+                  <option value="0-50">0-50元</option>
+                  <option value="50-100">50-100元</option>
+                  <option value="100-200">100-200元</option>
+                  <option value="200-500">200-500元</option>
+                  <option value="500-1000">500-1000元</option>
+                  <option value="1000+">1000元以上</option>
+                </select>
+              </div>
+
+              <!-- 排序 -->
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">排序方式</label>
+                <select id="sort-select" class="form-select form-select-sm">
+                  <option value="newest">最新发布</option>
+                  <option value="price_asc">价格从低到高</option>
+                  <option value="price_desc">价格从高到低</option>
+                  <option value="popular">最受欢迎</option>
+                  <option value="views">浏览最多</option>
+                </select>
+              </div>
             </div>
-            <textarea id="item-desc" class="form-control mb-2" rows="3" placeholder="描述成色、交易地点等"></textarea>
-            <div class="d-flex justify-content-end">
-              <button id="btn-post" class="btn btn-primary btn-sm">发布</button>
+
+            <!-- 高级筛选 -->
+            <div class="row g-3 mt-2">
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">交易地点</label>
+                <input id="filter-location" class="form-control form-control-sm" placeholder="宿舍楼/教学楼等">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">可议价</label>
+                <select id="filter-negotiable" class="form-select form-select-sm">
+                  <option value="">全部</option>
+                  <option value="true">可议价</option>
+                  <option value="false">不议价</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">支持邮寄</label>
+                <select id="filter-delivery" class="form-select form-select-sm">
+                  <option value="">全部</option>
+                  <option value="true">支持邮寄</option>
+                  <option value="false">不支持邮寄</option>
+                </select>
+              </div>
+              <div class="col-md-3 d-flex align-items-end">
+                <button id="btn-advanced-search" class="btn btn-outline-secondary btn-sm me-2">
+                  <i class="fas fa-filter me-1"></i>筛选
+                </button>
+                <button id="btn-clear-filters" class="btn btn-outline-secondary btn-sm">
+                  <i class="fas fa-times me-1"></i>清空
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
+        <!-- 结果统计 -->
+        <div class="d-flex justify-content-end mb-3">
+          <div class="text-muted small">
+            共 <span id="total-count">0</span> 个商品
+          </div>
+        </div>
+
+        <!-- 发布商品模态框 -->
+        <div class="modal fade" id="postModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-2 text-success"></i>发布二手商品</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+              </div>
+              <div class="modal-body">
+                <form class="post-form">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label">商品标题 *</label>
+                      <input id="item-title" class="form-control" placeholder="简洁明了地描述商品" maxlength="200">
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">价格（元） *</label>
+                      <input id="item-price" class="form-control" type="number" min="0" step="0.01" placeholder="0.00">
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">商品分类 *</label>
+                      <select id="item-category" class="form-select">
+                        <option value="">选择分类</option>
+                        <!-- 分类选项将在这里动态加载 -->
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="row g-3 mt-1">
+                    <div class="col-md-4">
+                      <label class="form-label">商品成色</label>
+                      <select id="item-quality" class="form-select">
+                        <option value="good">八成新</option>
+                        <option value="like_new">九成新</option>
+                        <option value="new">全新</option>
+                        <option value="fair">六成新</option>
+                        <option value="poor">其他</option>
+                      </select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">品牌（可选）</label>
+                      <input id="item-brand" class="form-control" placeholder="商品品牌">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">型号（可选）</label>
+                      <input id="item-model" class="form-control" placeholder="商品型号">
+                    </div>
+                  </div>
+
+                  <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                      <label class="form-label">联系方式 *</label>
+                      <input id="item-contact" class="form-control" placeholder="手机号/微信号/QQ号">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">交易地点 *</label>
+                      <input id="item-trade-location" class="form-control" placeholder="宿舍楼/教学楼/其他地点">
+                    </div>
+                  </div>
+
+                  <div class="mt-3">
+                    <label class="form-label">商品描述 *</label>
+                    <textarea id="item-description" class="form-control" rows="4" placeholder="详细描述商品情况、成色、使用痕迹、是否有发票等信息"></textarea>
+                  </div>
+
+                  <div class="mt-3">
+                    <label class="form-label">商品图片（最多9张）</label>
+                    <div id="image-upload-area" class="image-upload-area">
+                      <i class="fas fa-cloud-upload-alt fa-2x text-muted mb-2"></i>
+                      <p class="text-muted mb-0">点击上传图片或拖拽图片到此处</p>
+                      <small class="text-muted">支持JPG、PNG格式，单张最大5MB</small>
+                      <input type="file" id="image-upload" multiple accept="image/*" style="display:none;">
+                    </div>
+                    <div id="image-preview" class="image-preview"></div>
+                  </div>
+
+                  <div class="mt-3">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="item-negotiable">
+                      <label class="form-check-label" for="item-negotiable">
+                        可议价
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="item-delivery-available">
+                      <label class="form-check-label" for="item-delivery-available">
+                        支持邮寄
+                      </label>
+                    </div>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-success" id="btn-submit-post">
+                  <i class="fas fa-paper-plane me-1"></i>发布商品
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 加载状态 -->
+        <div id="loading-state" class="text-center py-5" style="display: none;">
+          <div class="loading-spinner me-2"></div>
+          <span>加载中...</span>
+        </div>
+
+        <!-- 商品列表 -->
         <div id="item-list" class="row g-3"></div>
+
+        <!-- 分页 -->
+        <div id="pagination" class="d-flex justify-content-center mt-4" style="display: none;">
+          <nav aria-label="商品分页">
+            <ul id="pagination-list" class="pagination pagination-sm">
+              <!-- 分页按钮将在这里动态生成 -->
+            </ul>
+          </nav>
+        </div>
+
+        <!-- 空状态 -->
+        <div id="empty-state" class="text-center py-5" style="display: none;">
+          <i class="fas fa-shopping-bag fa-3x text-muted mb-3"></i>
+          <h5 class="text-muted">暂无相关商品</h5>
+          <p class="text-muted small">试试调整搜索条件或发布一些商品吧！</p>
+        </div>
       </div>
 
-      <div class="col-lg-4">
+      <div class="col-lg-2">
+        <!-- 市场统计 -->
         <div class="card mb-3">
           <div class="card-body">
-            <h6 class="mb-2">筛选</h6>
-            <input id="filter-key" class="form-control form-control-sm mb-2" placeholder="搜索标题/描述">
-            <select id="filter-order" class="form-select form-select-sm">
-              <option value="latest">最新发布</option>
-              <option value="price_asc">价格从低到高</option>
-              <option value="price_desc">价格从高到低</option>
-            </select>
-            <button id="btn-filter" class="btn btn-outline-secondary btn-sm w-100 mt-2">应用筛选</button>
+            <h6 class="mb-3"><i class="fas fa-chart-bar me-2 text-info"></i>市场概况</h6>
+            <div class="text-center mb-2">
+              <div class="h5 mb-0 text-primary" id="stats-total">0</div>
+              <small class="text-muted">总商品</small>
+            </div>
+            <div class="text-center mb-2">
+              <div class="h5 mb-0 text-success" id="stats-active">0</div>
+              <small class="text-muted">在售商品</small>
+            </div>
+            <div class="text-center">
+              <div class="h5 mb-0 text-info" id="stats-transactions">0</div>
+              <small class="text-muted">总成交</small>
+            </div>
           </div>
         </div>
+
+        {% if user.is_authenticated %}
+        <!-- 我的统计 -->
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="mb-3"><i class="fas fa-user me-2 text-primary"></i>我的统计</h6>
+            <div class="text-center mb-2">
+              <div class="h5 mb-0 text-warning" id="my-items-count">0</div>
+              <small class="text-muted">我的商品</small>
+            </div>
+            <div class="text-center mb-2">
+              <div class="h5 mb-0 text-success" id="my-active-count">0</div>
+              <small class="text-muted">在售中</small>
+            </div>
+            <div class="text-center">
+              <div class="h5 mb-0 text-info" id="my-orders-count">0</div>
+              <small class="text-muted">我的订单</small>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- 快速操作 -->
         <div class="card">
           <div class="card-body">
-            <h6 class="mb-2">交易提醒</h6>
-            <ul class="small text-muted mb-0">
-              <li>校内面交优先，确认物品与描述一致再付款。</li>
-              <li>保留双方联系方式与记录，谨防诈骗。</li>
-            </ul>
+            <h6 class="mb-3"><i class="fas fa-bolt me-2 text-warning"></i>快速操作</h6>
+            <div class="d-grid gap-2">
+              <button class="btn btn-outline-primary btn-sm" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <i class="fas fa-arrow-up me-1"></i>回到顶部
+              </button>
+              <button class="btn btn-outline-info btn-sm" id="refresh-items">
+                <i class="fas fa-sync-alt me-1"></i>刷新列表
+              </button>
+              {% if user.is_authenticated %}
+              <button class="btn btn-outline-success btn-sm" id="btn-quick-post">
+                <i class="fas fa-plus me-1"></i>快速发布
+              </button>
+              {% endif %}
+            </div>
           </div>
         </div>
       </div>
@@ -69,91 +554,2120 @@
   </div>
 
   <script>
+    // API配置
     const api = {
-      list: "/api/secondhand/",
-      create: "/api/secondhand/create/",
+      items: "/api/flea-market/items/",
+      create: "/api/flea-market/items/create/",
+      create_order: "/api/flea-market/orders/create/",
+      categories: "/api/flea-market/categories/",
+      stats: "/api/flea-market/stats/",
+      myItems: "/api/flea-market/my/items/",
+      myFavorites: "/api/flea-market/my/favorites/",
+      myOrders: "/api/flea-market/my/orders/",
+      csrfToken: document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+      userId: document.getElementById('user-info').dataset.userId,
+      username: document.getElementById('user-info').dataset.username
     };
 
-    let allItems = [];
+    // 调试信息
+    console.log('API配置:', api);
+    console.log('CSRF Token元素:', document.querySelector('[name=csrfmiddlewaretoken]'));
+    console.log('用户ID:', api.userId);
+    console.log('用户名:', api.username);
 
-    const renderList = (list=[]) => {
-      const box = document.getElementById("item-list");
-      if(!list.length){box.innerHTML='<div class="text-muted small">暂无二手发布</div>';return;}
-      box.innerHTML = list.map(i=>`
-        <div class="col-md-6">
-          <div class="card product-card h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between mb-1">
-                <strong>${i.title}</strong>
-                <span class="text-danger fw-bold">${i.price} 元</span>
+    // 全局状态
+    let currentPage = 1;
+    let currentFilters = {};
+    let currentItems = [];
+    let isLoading = false;
+    let searchTimeout = null; // 搜索防抖定时器
+    let isInitialized = false; // 初始化标志，避免重复加载
+
+    // ========== 显示发布商品模态框（全局函数，确保 onclick 能访问）==========
+    function showPostBox() {
+      // 清空表单
+      const titleEl = document.getElementById('item-title');
+      const descEl = document.getElementById('item-description');
+      const priceEl = document.getElementById('item-price');
+      const catEl = document.getElementById('item-category');
+      const qualEl = document.getElementById('item-quality');
+      const brandEl = document.getElementById('item-brand');
+      const modelEl = document.getElementById('item-model');
+      const contactEl = document.getElementById('item-contact');
+      const locationEl = document.getElementById('item-trade-location');
+      const previewEl = document.getElementById('image-preview');
+
+      if (titleEl) titleEl.value = '';
+      if (descEl) descEl.value = '';
+      if (priceEl) priceEl.value = '';
+      if (catEl) catEl.value = '';
+      if (qualEl) qualEl.value = 'good';
+      if (brandEl) brandEl.value = '';
+      if (modelEl) modelEl.value = '';
+      if (contactEl) contactEl.value = '';
+      if (locationEl) locationEl.value = '';
+      const negotiableEl = document.getElementById('item-negotiable');
+      const deliveryEl = document.getElementById('item-delivery-available');
+      if (negotiableEl) negotiableEl.checked = false;
+      if (deliveryEl) deliveryEl.checked = false;
+      if (previewEl) previewEl.innerHTML = '';
+
+      // 显示模态框
+      const modalEl = document.getElementById('postModal');
+      if (modalEl) {
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+      }
+    }
+    window.showPostBox = showPostBox;
+
+    // 工具函数
+    const showLoading = () => {
+      const loadingState = document.getElementById('loading-state');
+      const itemList = document.getElementById('item-list');
+      if (loadingState) loadingState.style.display = 'block';
+      if (itemList) {
+        itemList.innerHTML = '';
+        itemList.style.display = 'none';
+      }
+    };
+
+    const hideLoading = () => {
+      const loadingState = document.getElementById('loading-state');
+      const itemList = document.getElementById('item-list');
+      if (loadingState) loadingState.style.display = 'none';
+      if (itemList) itemList.style.display = 'block';
+    };
+
+    const showToast = (message, type = 'info') => {
+      // 创建简单的toast通知
+      const toast = document.createElement('div');
+      toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+      toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+      toast.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      `;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 5000);
+    };
+
+    const formatTime = (dateString) => {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diff = now - date;
+      const minutes = Math.floor(diff / 60000);
+      const hours = Math.floor(diff / 3600000);
+      const days = Math.floor(diff / 86400000);
+
+      if (minutes < 1) return '刚刚';
+      if (minutes < 60) return `${minutes}分钟前`;
+      if (hours < 24) return `${hours}小时前`;
+      if (days < 30) return `${days}天前`;
+      return date.toLocaleDateString('zh-CN');
+    };
+
+    const formatPrice = (price) => {
+      return `￥${Number(price).toFixed(2)}`;
+    };
+
+    // 商品列表渲染 - 优化版本，减少DOM操作
+    const renderItems = (items) => {
+      const container = document.getElementById('item-list');
+      const emptyState = document.getElementById('empty-state');
+      const pagination = document.getElementById('pagination');
+
+      if (!items || items.length === 0) {
+        emptyState.style.display = 'block';
+        container.innerHTML = '';
+        pagination.style.display = 'none';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+      pagination.style.display = 'block';
+
+      container.innerHTML = items.map(item => {
+        const isFavorited = item.is_favorited;
+        const favClass = isFavorited ? 'active' : '';
+        
+        // 构建收藏按钮HTML，直接在HTML中设置样式
+        const favoriteBtn = api.userId !== '0' ? 
+          `<button class="favorite-btn ${favClass}" 
+                   onclick="toggleFavorite(${item.id}, event); return false;" 
+                   data-favorited="${isFavorited}"
+                   style="background-color: ${isFavorited ? '#dc3545' : 'rgba(255,255,255,0.9)'}; color: ${isFavorited ? 'white' : '#ccc'};">
+            <i class="fas fa-heart" style="color: ${isFavorited ? 'white' : '#ccc'}; pointer-events: none;"></i>
+          </button>` : '';
+        
+        return `
+        <div class="col-lg-4 col-md-6 mb-4">
+          <div class="card product-card h-100" data-item-id="${item.id}" onclick="handleProductClick(event, ${item.id})">
+            ${item.images && item.images.length > 0 && item.images[0] ? `
+              <div class="position-relative">
+                <img src="${item.images[0]}" class="product-image lazy" alt="${item.title}"
+                     onerror="this.onerror=null; console.log('图片加载失败:', this.src); this.src='/static/images/no-image.png'" loading="lazy">
+                ${favoriteBtn}
               </div>
-              <p class="small text-muted mb-1">${i.desc||''}</p>
-              <div class="d-flex justify-content-between align-items-center small text-muted">
-                <span>联系方式：${i.contact||'未留'}</span>
-                <span>${i.time||''}</span>
+            ` : `
+              <div class="product-image bg-light d-flex align-items-center justify-content-center">
+                <i class="fas fa-image fa-3x text-muted"></i>
+                ${favoriteBtn}
+              </div>
+            `}
+            <div class="card-body d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="card-title mb-0 text-truncate" title="${item.title}">${item.title}</h6>
+                <span class="price-badge ms-2">${formatPrice(item.price)}</span>
+              </div>
+
+              <p class="card-text small text-muted mb-2">${item.description || '暂无描述'}</p>
+
+              <div class="mb-2">
+                <span class="category-badge">${item.category_display}</span>
+                <span class="badge bg-secondary ms-1">${item.quality_display}</span>
+                ${item.negotiable ? '<span class="negotiable-tag">可议价</span>' : ''}
+              </div>
+
+              <div class="stats mb-2">
+                <span class="stat-item">
+                  <i class="fas fa-eye"></i> ${item.views}
+                </span>
+                <span class="stat-item">
+                  <i class="fas fa-heart"></i> ${item.favorites}
+                </span>
+                <span class="stat-item">
+                  <i class="fas fa-map-marker-alt"></i> ${item.trade_location}
+                </span>
+              </div>
+
+              <div class="seller-info mt-auto">
+                <img src="${item.seller.avatar || '/static/images/default-avatar.png'}"
+                     class="seller-avatar" alt="${item.seller.username}"
+                     onerror="this.src='/static/images/default-avatar.png'">
+                <span class="seller-name">${item.seller.username}</span>
+                ${item.seller.reputation_level ? `
+                <span class="reputation-badge ms-1" title="信誉等级：${item.seller.reputation_level}">
+                  <i class="fas fa-medal"></i>${item.seller.reputation_level}
+                </span>
+                ` : ''}
+                <small class="text-muted ms-auto">${formatTime(item.created_at)}</small>
+                ${api.userId && api.userId !== '0' && api.userId != item.seller.id ? `
+                <div class="item-actions mt-1">
+                  <button class="btn btn-link btn-sm text-danger p-0" onclick="event.stopPropagation(); reportItem(${item.id})">
+                    <i class="fas fa-flag"></i> 举报
+                  </button>
+                </div>
+                ` : ''}
               </div>
             </div>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join('');
+
+      // 样式已经在HTML中直接设置，不需要额外初始化
     };
 
-    async function loadAll(){
-      try{
-        const res = await fetch(api.list);
-        allItems = await res.json().catch(()=>[]);
-        renderList(allItems);
-      }catch(e){console.warn(e);}
-    }
+    // 加载商品列表
+    const loadItems = async (page = 1, filters = {}, force = false) => {
+      if (isLoading && !force) {
+        console.log('Load already in progress, skipping...');
+        return;
+      }
+      isLoading = true;
+      console.log('Loading items for page:', page, 'with filters:', filters, 'force:', force);
+      showLoading();
 
-    document.getElementById("btn-post").addEventListener("click", async () => {
-      const title = document.getElementById("item-title").value.trim();
-      const price = Number(document.getElementById("item-price").value);
-      const contact = document.getElementById("item-contact").value.trim();
-      const desc = document.getElementById("item-desc").value.trim();
-      if(!title || Number.isNaN(price)) return alert("请填写标题和价格");
-      try{
-        const res = await fetch(api.create, {
-          method:"POST",
-          headers:{"Content-Type":"application/json"},
-          body: JSON.stringify({title, price, contact, desc})
+      try {
+        const params = new URLSearchParams({
+          page: page,
+          per_page: 12,
+          ...filters
         });
-        if(!res.ok) throw new Error(await res.text());
-        document.getElementById("item-title").value = "";
-        document.getElementById("item-price").value = "";
-        document.getElementById("item-contact").value = "";
-        document.getElementById("item-desc").value = "";
-        loadAll();
-      }catch(e){alert("发布失败："+e.message);}
+
+        const response = await fetch(`${api.items}?${params}`, {
+          method: 'GET',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          },
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        const data = await response.json();
+
+        if (response.ok) {
+          currentItems = data.items || [];
+          currentPage = page;
+          currentFilters = filters;
+          renderItems(currentItems);
+
+          // 更新总数显示
+          const totalCountEl = document.getElementById('total-count');
+          const totalItems = data.total_items || (data.pagination ? data.pagination.total_items : 0);
+          if (totalCountEl && typeof totalItems === 'number') {
+            totalCountEl.textContent = totalItems;
+          }
+
+          // 更新分页（兼容老字段和 pagination 对象）
+          const totalPages = data.total_pages || (data.pagination ? data.pagination.total_pages : 1);
+          const currentPageFromApi = data.current_page || (data.pagination ? data.pagination.page : page);
+          updatePagination(totalPages, currentPageFromApi);
+        } else {
+          showToast(data.message || '加载失败', 'danger');
+          renderItems([]);
+        }
+      } catch (error) {
+        console.error('加载商品失败:', error);
+        showToast('网络错误，请稍后重试', 'danger');
+      } finally {
+        isLoading = false;
+        hideLoading();
+      }
+    };
+
+    // 更新分页
+    const updatePagination = (totalPages, currentPage) => {
+      const paginationList = document.getElementById('pagination-list');
+      if (totalPages <= 1) {
+        document.getElementById('pagination').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('pagination').style.display = 'block';
+
+      let html = '';
+      // 上一页
+      html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">上一页</a>
+      </li>`;
+
+      // 页码
+      const startPage = Math.max(1, currentPage - 2);
+      const endPage = Math.min(totalPages, currentPage + 2);
+
+      if (startPage > 1) {
+        html += `<li class="page-item"><a class="page-link" href="#" onclick="changePage(1)">1</a></li>`;
+        if (startPage > 2) {
+          html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+      }
+
+      for (let i = startPage; i <= endPage; i++) {
+        html += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+          <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+        </li>`;
+      }
+
+      if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+          html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+        html += `<li class="page-item"><a class="page-link" href="#" onclick="changePage(${totalPages})">${totalPages}</a></li>`;
+      }
+
+      // 下一页
+      html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">下一页</a>
+      </li>`;
+
+      paginationList.innerHTML = html;
+    };
+
+    // 切换页面
+    const changePage = (page) => {
+      if (page < 1) return;
+      loadItems(page, currentFilters);
+    };
+
+    // 切换收藏
+    const toggleFavorite = async (itemId, event) => {
+      // 阻止事件冒泡，避免触发卡片点击
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+
+      if (!api.userId || api.userId === '0') {
+        showToast('请先登录', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${api.items}${itemId}/favorite/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken
+          }
+        });
+
+        const data = await response.json();
+        console.log('收藏API返回:', data);
+        if (response.ok) {
+          const isFavorited = data.is_favorited === true;
+          
+          console.log(`商品${itemId} 收藏状态更新: is_favorited=${data.is_favorited}, 最终=${isFavorited}`);
+          
+          // 更新所有相关按钮的状态和样式
+          const buttons = document.querySelectorAll(`[data-item-id="${itemId}"] .favorite-btn, button[onclick*="toggleFavorite(${itemId})"]`);
+          buttons.forEach(btn => {
+            btn.setAttribute('data-favorited', isFavorited);
+            
+            if (isFavorited) {
+              btn.classList.add('active');
+              btn.style.backgroundColor = '#dc3545';
+              btn.style.color = 'white';
+              const icon = btn.querySelector('i');
+              if (icon) icon.style.color = 'white';
+            } else {
+              btn.classList.remove('active');
+              btn.style.backgroundColor = 'rgba(255,255,255,0.9)';
+              btn.style.color = '#ccc';
+              const icon = btn.querySelector('i');
+              if (icon) icon.style.color = '#ccc';
+            }
+          });
+          
+          // 更新内存中的商品数据
+          const item = currentItems.find(i => i.id === itemId);
+          if (item) {
+            item.favorites = data.favorites_count;
+            item.is_favorited = isFavorited;
+            
+            const statsEl = document.querySelector(`[data-item-id="${itemId}"] .stat-item i.fa-heart`);
+            if (statsEl && statsEl.nextSibling) {
+              statsEl.nextSibling.textContent = ` ${data.favorites_count}`;
+            }
+          }
+          
+          // 同步"我的收藏"模态框（无论是否打开）
+          const myFavoritesModal = document.getElementById('myFavoritesModal');
+          if (!isFavorited) {
+            // 取消收藏：从"我的收藏"列表中移除该商品
+            if (myFavoritesModal && myFavoritesModal.classList.contains('show')) {
+              const favoriteCards = document.querySelectorAll('#myFavoritesList .col-md-6');
+              favoriteCards.forEach(card => {
+                if (card.innerHTML.includes(`toggleFavorite(${itemId}`)) {
+                  card.remove();
+                }
+              });
+              
+              const remainingCards = document.querySelectorAll('#myFavoritesList .col-md-6');
+              if (remainingCards.length === 0) {
+                document.getElementById('myFavoritesList').style.display = 'none';
+                document.getElementById('myFavoritesEmpty').style.display = 'block';
+              }
+            }
+          } else {
+            // 新增收藏：如果"我的收藏"模态框打开，刷新列表
+            if (myFavoritesModal && myFavoritesModal.classList.contains('show')) {
+              const loadingEl = document.getElementById('myFavoritesLoading');
+              const contentEl = document.getElementById('myFavoritesContent');
+              if (loadingEl && contentEl) {
+                loadingEl.style.display = 'block';
+                contentEl.style.display = 'none';
+                
+                fetch(api.myFavorites, {
+                  headers: {
+                    'Cache-Control': 'no-cache'
+                  }
+                })
+                  .then(res => res.json())
+                  .then(data => {
+                    loadingEl.style.display = 'none';
+                    contentEl.style.display = 'block';
+                    
+                    const container = document.getElementById('myFavoritesList');
+                    const emptyState = document.getElementById('myFavoritesEmpty');
+                    
+                    if (data.items && data.items.length > 0) {
+                      container.innerHTML = data.items.map(item => `
+                        <div class="col-md-6 col-lg-4 mb-3">
+                          <div class="card h-100">
+                            <div class="card-body">
+                              <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="card-title mb-0 text-truncate" title="${item.title}">${item.title}</h6>
+                                <span class="price-badge">${formatPrice(item.price)}</span>
+                              </div>
+                              <p class="card-text small text-muted mb-2">${item.description || '暂无描述'}</p>
+                              <div class="d-flex justify-content-between align-items-center">
+                                <span class="badge bg-secondary">${item.category_display || item.category}</span>
+                                <small class="text-muted">${item.quality_display || item.quality}</small>
+                              </div>
+                              <div class="mt-2 text-end">
+                                <button class="btn btn-sm btn-outline-primary" onclick="FleaMarket.openItemFromFavorites(${item.id})">
+                                  <i class="fas fa-eye"></i> 查看
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="toggleFavorite(${item.id}, event); return false;">
+                                  <i class="fas fa-heart-broken" style="pointer-events: none;"></i> 取消收藏
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      `).join('');
+                      container.style.display = 'block';
+                      emptyState.style.display = 'none';
+                    } else {
+                      container.style.display = 'none';
+                      emptyState.style.display = 'block';
+                    }
+                  })
+                  .catch(err => {
+                    console.error('刷新收藏列表失败:', err);
+                    loadingEl.style.display = 'none';
+                    contentEl.style.display = 'block';
+                  });
+              }
+            }
+          }
+          
+          showToast(data.message, 'success');
+        } else {
+          showToast(data.message || '操作失败', 'danger');
+        }
+      } catch (error) {
+        console.error('收藏操作失败:', error);
+        showToast('网络错误', 'danger');
+      }
+    };
+
+    // 发布商品
+    const submitItem = async () => {
+      console.log('开始发布商品...');
+
+      // 检查用户是否登录
+      if (!api.userId || api.userId === '0') {
+        showToast('请先登录后再发布商品', 'warning');
+        return;
+      }
+
+      const title = document.getElementById('item-title').value.trim();
+      const description = document.getElementById('item-description').value.trim();
+      const category = document.getElementById('item-category').value;
+      const price = parseFloat(document.getElementById('item-price').value);
+      const quality = document.getElementById('item-quality').value;
+      const brand = document.getElementById('item-brand').value.trim();
+      const model = document.getElementById('item-model').value.trim();
+      const contactInfo = document.getElementById('item-contact').value.trim();
+      const tradeLocation = document.getElementById('item-trade-location').value.trim();
+      const negotiable = document.getElementById('item-negotiable').checked;
+      const deliveryAvailable = document.getElementById('item-delivery-available').checked;
+
+      // 验证
+      if (!title) return showToast('请输入商品标题', 'warning');
+      if (!description) return showToast('请输入商品描述', 'warning');
+      if (!category) return showToast('请选择商品分类', 'warning');
+      if (!price || price <= 0) return showToast('请输入有效价格', 'warning');
+      if (!contactInfo) return showToast('请输入联系方式', 'warning');
+      if (!tradeLocation) return showToast('请输入交易地点', 'warning');
+
+      // 收集图片
+      const images = [];
+      document.querySelectorAll('#image-preview .image-preview-item').forEach(item => {
+        const imageUrl = item.dataset.imageUrl;
+        if (imageUrl) {
+          images.push(imageUrl);
+        }
+      });
+
+      const itemData = {
+        title,
+        description,
+        category,
+        price,
+        quality,
+        brand: brand || null,
+        model: model || null,
+        contact_info: contactInfo,
+        trade_location: tradeLocation,
+        negotiable,
+        delivery_available: deliveryAvailable,
+        images: JSON.stringify(images)
+      };
+
+      console.log('发送的商品数据:', itemData);
+      console.log('API端点:', api.create);
+      console.log('CSRF Token:', api.csrfToken);
+
+      try {
+        const response = await fetch(api.create, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken
+          },
+          body: JSON.stringify(itemData)
+        });
+
+        console.log('响应状态:', response.status, response.statusText);
+        const data = await response.json();
+        console.log('响应数据:', data);
+
+        if (response.ok) {
+          showToast('商品发布成功！', 'success');
+          // 关闭模态框
+          bootstrap.Modal.getInstance(document.getElementById('postModal')).hide();
+          // 清空表单
+          document.getElementById('item-title').value = '';
+          document.getElementById('item-description').value = '';
+          document.getElementById('item-price').value = '';
+          document.getElementById('item-brand').value = '';
+          document.getElementById('item-model').value = '';
+          document.getElementById('item-contact').value = '';
+          document.getElementById('item-trade-location').value = '';
+          document.getElementById('item-negotiable').checked = false;
+          document.getElementById('item-delivery-available').checked = false;
+          document.getElementById('image-preview').innerHTML = '';
+          
+          // 延迟刷新页面，确保显示最新发布的商品
+          setTimeout(() => {
+            // 重置筛选条件
+            document.getElementById('search-key').value = '';
+            document.getElementById('filter-category').value = '';
+            document.getElementById('filter-quality').value = '';
+            document.getElementById('filter-price-range').value = '';
+            document.getElementById('filter-location').value = '';
+            document.getElementById('filter-negotiable').value = '';
+            document.getElementById('filter-delivery').value = '';
+            document.getElementById('sort-select').value = 'newest';
+            
+            // 强制重新加载商品列表
+            currentPage = 1;
+            currentFilters = {};
+            loadItems(1, {}, true);
+            loadStats();
+          }, 500);
+        } else {
+          console.error('发布失败:', data.message);
+          showToast(data.message || '发布失败', 'danger');
+        }
+      } catch (error) {
+        console.error('发布商品失败:', error);
+        console.error('错误详情:', error.message);
+        console.error('错误堆栈:', error.stack);
+        showToast('网络错误，请稍后重试', 'danger');
+      }
+    };
+
+    // 加载统计信息
+    const loadStats = async () => {
+      try {
+        const response = await fetch(api.stats, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+          }
+        });
+        const data = await response.json();
+
+        if (response.ok) {
+          // 兼容扁平字段和嵌套结构
+          const globalStats = data.global_stats || data;
+          const userStats = data.user_stats || data;
+
+          document.getElementById('stats-total').textContent = globalStats.total_items || 0;
+          document.getElementById('stats-active').textContent = globalStats.active_items || 0;
+          document.getElementById('stats-transactions').textContent = globalStats.total_transactions || 0;
+
+          if (api.userId !== '0') {
+            document.getElementById('my-items-count').textContent = userStats.my_items_count || data.my_items_count || 0;
+            document.getElementById('my-active-count').textContent = userStats.my_active_items_count || data.my_active_items || 0;
+            document.getElementById('my-orders-count').textContent = userStats.my_orders_count || data.my_orders_count || 0;
+          }
+        }
+      } catch (error) {
+        console.error('加载统计信息失败:', error);
+      }
+    };
+
+    // 加载分类选项
+    const loadCategories = async () => {
+      try {
+        const response = await fetch(api.categories, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' }
+        });
+        const data = await response.json();
+
+        if (response.ok && data.categories) {
+          const categorySelect = document.getElementById('item-category');
+          const filterCategorySelect = document.getElementById('filter-category');
+
+          // 清空现有选项（保留默认选项）
+          categorySelect.innerHTML = '<option value="">选择分类</option>';
+          filterCategorySelect.innerHTML = '<option value="">全部分类</option>';
+
+          // 添加分类选项
+          data.categories.forEach(category => {
+            const option1 = document.createElement('option');
+            option1.value = category.value;
+            option1.textContent = category.name;
+            categorySelect.appendChild(option1);
+
+            const option2 = document.createElement('option');
+            option2.value = category.value;
+            option2.textContent = category.name;
+            filterCategorySelect.appendChild(option2);
+          });
+        }
+      } catch (error) {
+        console.error('加载分类失败:', error);
+      }
+    };
+
+    // 事件绑定 - 优化加载时机
+    document.addEventListener('DOMContentLoaded', () => {
+      // 切换发布表单
+      document.getElementById('toggle-post').addEventListener('click', () => {
+        showPostBox();
+      });
+
+      document.getElementById('btn-quick-post')?.addEventListener('click', () => {
+        showPostBox();
+      });
+
+      // 发布商品
+      document.getElementById('btn-submit-post').addEventListener('click', submitItem);
+
+      // 搜索和筛选
+      const applyFilters = () => {
+        const search = document.getElementById('search-key').value.trim();
+        const category = document.getElementById('filter-category').value;
+        const quality = document.getElementById('filter-quality').value;
+        const priceRange = document.getElementById('filter-price-range').value;
+        const location = document.getElementById('filter-location').value.trim();
+        const negotiable = document.getElementById('filter-negotiable').value;
+        const delivery = document.getElementById('filter-delivery').value;
+        const sort = document.getElementById('sort-select').value;
+
+        const filters = {};
+        if (search) filters.search = search;
+        if (category) filters.category = category;
+        if (quality) filters.quality = quality;
+        if (priceRange) filters.price_range = priceRange;
+        if (location) filters.location = location;
+        if (negotiable) filters.negotiable = negotiable;
+        if (delivery) filters.delivery_available = delivery;
+        if (sort) filters.sort = sort;
+
+        loadItems(1, filters);
+      };
+
+      // 搜索按钮点击事件
+      document.getElementById('btn-search').addEventListener('click', () => {
+        clearTimeout(searchTimeout);
+        applyFilters();
+      });
+
+      // 高级搜索按钮点击事件
+      document.getElementById('btn-advanced-search').addEventListener('click', () => {
+        clearTimeout(searchTimeout);
+        applyFilters();
+      });
+
+      // 搜索输入框的实时搜索（带防抖和空值检查）
+      document.getElementById('search-key').addEventListener('input', () => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+          const searchValue = document.getElementById('search-key').value.trim();
+          // 只有在有搜索内容或者之前有搜索内容时才触发搜索
+          if (searchValue.length > 0 || currentFilters.search) {
+            applyFilters();
+          }
+        }, 800); // 增加到800ms防抖延迟，避免频繁请求
+      });
+
+      // 清空筛选
+      document.getElementById('btn-clear-filters').addEventListener('click', () => {
+        document.getElementById('search-key').value = '';
+        document.getElementById('filter-category').value = '';
+        document.getElementById('filter-quality').value = '';
+        document.getElementById('filter-price-range').value = '';
+        document.getElementById('filter-location').value = '';
+        document.getElementById('filter-negotiable').value = '';
+        document.getElementById('filter-delivery').value = '';
+        document.getElementById('sort-select').value = 'newest';
+
+        loadItems(1, {});
+      });
+
+      // 刷新
+      document.getElementById('refresh-items').addEventListener('click', () => {
+        loadItems(currentPage, currentFilters);
+      });
+
+      // 我的商品
+      document.getElementById('my-items')?.addEventListener('click', () => {
+        FleaMarket.showMyItemsModal();
+      });
+
+      // 我的订单
+      document.getElementById('my-orders')?.addEventListener('click', () => {
+        FleaMarket.showMyOrdersModal();
+      });
+
+      // 我的收藏
+      document.getElementById('my-favorites')?.addEventListener('click', () => {
+        FleaMarket.showMyFavoritesModal();
+      });
+
+      // 绑定订单角色切换按钮事件（修复：作为卖家按钮点不动的问题）
+      const myOrdersModal = document.getElementById('myOrdersModal');
+      if (myOrdersModal) {
+        myOrdersModal.addEventListener('shown.bs.modal', function() {
+          console.log('订单模态框已显示，绑定按钮事件');
+          
+          // 绑定买家按钮
+          const buyerBtn = document.getElementById('myOrdersRoleBuyer');
+          if (buyerBtn && !buyerBtn.dataset.bound) {
+            buyerBtn.dataset.bound = 'true';
+            buyerBtn.addEventListener('click', function() {
+              console.log('切换到买家视角');
+              FleaMarket.loadMyOrders('buyer');
+            });
+            console.log('✅ 买家按钮事件已绑定');
+          }
+          
+          // 绑定卖家按钮
+          const sellerBtn = document.getElementById('myOrdersRoleSeller');
+          if (sellerBtn && !sellerBtn.dataset.bound) {
+            sellerBtn.dataset.bound = 'true';
+            sellerBtn.addEventListener('click', function() {
+              console.log('切换到卖家视角');
+              FleaMarket.loadMyOrders('seller');
+            });
+            console.log('✅ 卖家按钮事件已绑定');
+          }
+        });
+      }
+
+      // 图片上传处理
+      document.getElementById('image-upload-area').addEventListener('click', () => {
+        document.getElementById('image-upload').click();
+      });
+
+      document.getElementById('image-upload').addEventListener('change', handleImageUpload);
+
+      // 检查URL参数
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('action') === 'post') {
+        showPostBox();
+      }
+
+      // DOM 就绪即拉数据：勿等 window.load（会等 Font Awesome 字体等外链，首屏长时间空白）
+      if (!isInitialized) {
+        isInitialized = true;
+        Promise.allSettled([
+          loadItems(),
+          loadStats(),
+          loadCategories()
+        ]);
+      }
     });
 
-    document.getElementById("btn-filter").addEventListener("click", () => {
-      const k = document.getElementById("filter-key").value.trim();
-      const order = document.getElementById("filter-order").value;
-      let list = [...allItems];
-      if(k) list = list.filter(i => (i.title||"").includes(k) || (i.desc||"").includes(k));
-      if(order === "price_asc") list.sort((a,b)=>Number(a.price||0)-Number(b.price||0));
-      if(order === "price_desc") list.sort((a,b)=>Number(b.price||0)-Number(a.price||0));
-      renderList(list);
+    // 图片上传处理函数
+    const handleImageUpload = async (event) => {
+      const files = event.target.files;
+      const preview = document.getElementById('image-preview');
+
+      for (let file of files) {
+        if (preview.children.length >= 9) {
+          showToast('最多只能上传9张图片', 'warning');
+          break;
+        }
+
+        if (file.size > 5 * 1024 * 1024) { // 5MB
+          showToast('图片大小不能超过5MB', 'warning');
+          continue;
+        }
+
+        // 验证文件类型
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+          showToast('只支持JPG、PNG、GIF、WebP格式的图片', 'warning');
+          continue;
+        }
+
+        try {
+          // 显示上传中状态
+          const loadingItem = document.createElement('div');
+          loadingItem.className = 'image-preview-item';
+          loadingItem.innerHTML = `
+            <div class="d-flex align-items-center justify-content-center h-100">
+              <div class="loading-spinner"></div>
+            </div>
+          `;
+          preview.appendChild(loadingItem);
+
+          // 上传图片
+          const formData = new FormData();
+          formData.append('image', file);
+
+          const response = await fetch('/api/flea-market/upload-image/', {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': api.csrfToken
+            },
+            body: formData
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            // 替换加载状态为图片预览
+            loadingItem.innerHTML = `
+              <img src="${data.image_url}" alt="预览图片">
+              <button class="remove-image" onclick="removeImage(this)">
+                <i class="fas fa-times"></i>
+              </button>
+            `;
+            loadingItem.dataset.imageUrl = data.image_url;
+          } else {
+            preview.removeChild(loadingItem);
+            showToast(data.message || '图片上传失败', 'danger');
+          }
+        } catch (error) {
+          // 移除加载状态
+          if (loadingItem.parentNode) {
+            preview.removeChild(loadingItem);
+          }
+          console.error('图片上传失败:', error);
+          showToast('图片上传失败，请稍后重试', 'danger');
+        }
+      }
+    };
+
+    // 移除图片
+    const removeImage = (btn) => {
+      btn.closest('.image-preview-item').remove();
+    };
+
+    // 商品点击处理函数 - 事件委托优化性能
+    window.handleProductClick = function(event, itemId) {
+      if (!event.target.closest('.favorite-btn')) {
+        window.showItemDetail(itemId);
+      }
+    };
+
+    // 页面卸载时清理
+    window.addEventListener('beforeunload', () => {
+      // 清理定时器
+      if (searchTimeout) {
+        clearTimeout(searchTimeout);
+      }
+      console.log('Page unloading, cleaning up...');
     });
 
-    // 切换发布区域：默认隐藏，导航用于浏览；带 ?action=post 显示发布
-    const postBox = document.getElementById("post-box");
-    const toggleBtn = document.getElementById("toggle-post");
-    function showPostBox(show){
-      postBox.style.display = show ? "block" : "none";
-      toggleBtn.textContent = show ? "收起发布" : "我要发布";
-      if(show) postBox.scrollIntoView({behavior:"smooth", block:"start"});
+    // 全局函数供HTML调用
+    window.changePage = changePage;
+    window.toggleFavorite = toggleFavorite;
+    window.removeImage = removeImage;
+
+    // 商品详情和下单功能
+    let currentItemId = null;
+    let currentImages = [];
+    let currentImageIndex = 0;
+
+    // 打开图片放大预览
+    window.openImagePreview = (index) => {
+      currentImageIndex = index;
+      updateImagePreview();
+      const modal = new bootstrap.Modal(document.getElementById('imagePreviewModal'));
+      modal.show();
+    };
+
+    // 更新图片预览
+    window.updateImagePreview = () => {
+      if (currentImages.length === 0) return;
+      
+      const container = document.getElementById('imagePreviewContainer');
+      const counter = document.getElementById('imagePreviewCounter');
+      const img = currentImages[currentImageIndex];
+      
+      container.innerHTML = `<img src="${img}" class="img-fluid" style="max-height: 80vh; max-width: 90vw; object-fit: contain;" alt="商品图片">`;
+      counter.textContent = `${currentImageIndex + 1} / ${currentImages.length}`;
+    };
+
+    // 关闭图片预览
+    window.closeImagePreview = (event) => {
+      if (!event || event.target === document.getElementById('imagePreviewModal') || event.target.id === 'imagePreviewModal' || event.target.classList.contains('modal-content')) {
+        bootstrap.Modal.getInstance(document.getElementById('imagePreviewModal'))?.hide();
+      }
+    };
+
+    // 键盘控制图片预览
+    document.addEventListener('keydown', (e) => {
+      const previewModal = document.getElementById('imagePreviewModal');
+      if (!previewModal.classList.contains('show')) return;
+      
+      if (e.key === 'Escape') {
+        closeImagePreview();
+      } else if (e.key === 'ArrowLeft') {
+        if (currentImageIndex > 0) {
+          currentImageIndex--;
+          updateImagePreview();
+        }
+      } else if (e.key === 'ArrowRight') {
+        if (currentImageIndex < currentImages.length - 1) {
+          currentImageIndex++;
+          updateImagePreview();
+        }
+      }
+    });
+
+    // 显示商品详情
+    window.showItemDetail = async (itemId) => {
+      currentItemId = itemId;
+      try {
+        const response = await fetch(`${api.items}${itemId}/`, {
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+          }
+        });
+        const data = await response.json();
+
+        if (response.ok) {
+          const item = data.item;
+          const images = item.images || [];
+          currentImages = images; // 保存图片列表
+
+          document.getElementById('itemDetailTitle').textContent = item.title;
+          document.getElementById('itemDetailBody').innerHTML = `
+            <!-- 左侧图片区域 -->
+            <div class="col-lg-7 mb-4 mb-lg-0">
+              <!-- 主图 -->
+              <div class="main-image-container mb-3" onclick="openImagePreview(0)" style="cursor: pointer; position: relative;">
+                ${images.length > 0 ? `
+                  <img src="${images[0]}" class="main-image" alt="${item.title}"
+                       style="width: 100%; height: 400px; object-fit: contain; background: #f8f9fa; border-radius: 8px;"
+                       onerror="this.onerror=null; this.src='/static/images/no-image.png'">
+                  <div class="image-zoom-hint">
+                    <i class="fas fa-search-plus"></i> 点击放大查看
+                  </div>
+                ` : `
+                  <div class="main-image-placeholder d-flex align-items-center justify-content-center" style="width: 100%; height: 400px; background: #f8f9fa; border-radius: 8px;">
+                    <i class="fas fa-image fa-4x text-muted"></i>
+                  </div>
+                `}
+              </div>
+              <!-- 缩略图网格 -->
+              ${images.length > 1 ? `
+                <div class="thumbnail-grid" style="display: grid; grid-template-columns: repeat(${Math.min(images.length, 5)}, 1fr); gap: 8px;">
+                  ${images.slice(0, 5).map((img, index) => `
+                    <div class="thumbnail-item" onclick="openImagePreview(${index})" 
+                         style="cursor: pointer; aspect-ratio: 1; overflow: hidden; border-radius: 6px; border: ${index === 0 ? '2px solid #0d6efd' : '2px solid transparent'};">
+                      <img src="${img}" alt="缩略图 ${index + 1}" 
+                           style="width: 100%; height: 100%; object-fit: cover;"
+                           onerror="this.onerror=null; this.src='/static/images/no-image.png'">
+                    </div>
+                  `).join('')}
+                  ${images.length > 5 ? `
+                    <div class="thumbnail-item d-flex align-items-center justify-content-center bg-light" 
+                         style="cursor: pointer; aspect-ratio: 1; border-radius: 6px;"
+                         onclick="openImagePreview(5)">
+                      <span class="text-muted">+${images.length - 5}</span>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+            
+            <!-- 右侧信息区域 -->
+            <div class="col-lg-5">
+              <div class="item-info">
+                <!-- 价格 -->
+                <div class="price-section mb-3">
+                  <span class="price-value" style="font-size: 28px; font-weight: bold; color: #ee6666;">${formatPrice(item.price)}</span>
+                  ${item.negotiable ? '<span class="badge bg-success ms-2">可议价</span>' : ''}
+                </div>
+                
+                <!-- 标题 -->
+                <h4 class="item-title mb-3">${item.title}</h4>
+                
+                <!-- 标签：列表接口用 *_display，详情接口用 *_name -->
+                <div class="tags mb-3">
+                  <span class="badge bg-light text-dark me-2">${item.category_display || item.category_name || item.category || '未分类'}</span>
+                  ${(item.quality_display || item.quality_name || item.quality) ? `<span class="badge bg-light text-dark me-2">${item.quality_display || item.quality_name || item.quality}</span>` : ''}
+                  ${item.delivery_available ? '<span class="badge bg-light text-dark">支持邮寄</span>' : ''}
+                </div>
+                
+                <!-- 描述 -->
+                <div class="description-section mb-4">
+                  <h6 class="section-title">商品描述</h6>
+                  <p class="description-text" style="line-height: 1.8;">${item.description || '暂无描述'}</p>
+                </div>
+                
+                <!-- 规格信息 -->
+                ${item.brand || item.model ? `
+                  <div class="specs-section mb-4">
+                    <h6 class="section-title">规格信息</h6>
+                    <div class="specs-list">
+                      ${item.brand ? `<div class="spec-item"><span class="spec-label">品牌</span><span class="spec-value">${item.brand}</span></div>` : ''}
+                      ${item.model ? `<div class="spec-item"><span class="spec-label">型号</span><span class="spec-value">${item.model}</span></div>` : ''}
+                    </div>
+                  </div>
+                ` : ''}
+                
+                <!-- 交易信息 -->
+                <div class="trade-section mb-4">
+                  <h6 class="section-title">交易信息</h6>
+                  <div class="trade-info">
+                    <div class="trade-item">
+                      <i class="fas fa-map-marker-alt text-muted me-2"></i>
+                      <span>交易地点：${item.trade_location}</span>
+                    </div>
+                    ${item.contact_info ? `
+                      <div class="trade-item">
+                        <i class="fas fa-phone text-muted me-2"></i>
+                        <span>联系方式：${item.contact_info}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+                
+                <!-- 卖家信息 -->
+                <div class="seller-section mb-4">
+                  <h6 class="section-title">卖家信息</h6>
+                  <div class="seller-info d-flex align-items-center">
+                    <img src="${item.seller.avatar || '/static/images/default-avatar.png'}" 
+                         class="seller-avatar rounded-circle me-3" 
+                         style="width: 50px; height: 50px; object-fit: cover;"
+                         onerror="this.src='/static/images/default-avatar.png'">
+                    <div class="seller-details">
+                      <div class="seller-name">${item.seller.username}</div>
+                      ${item.seller.reputation_level ? `
+                        <div class="seller-reputation">
+                          <span class="reputation-badge">
+                            <i class="fas fa-medal"></i> ${item.seller.reputation_level}
+                          </span>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- 统计信息 -->
+                <div class="stats-section mb-4">
+                  <div class="stats-row d-flex justify-content-between">
+                    <div class="stat-item text-center">
+                      <div class="stat-value">${item.views}</div>
+                      <div class="stat-label text-muted">浏览</div>
+                    </div>
+                    <div class="stat-item text-center">
+                      <div class="stat-value">${item.favorites}</div>
+                      <div class="stat-label text-muted">收藏</div>
+                    </div>
+                    <div class="stat-item text-center">
+                      <div class="stat-value">${item.created_at ? item.created_at.split(' ')[0] : '-'}</div>
+                      <div class="stat-label text-muted">发布</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          // 显示模态框
+          const modal = new bootstrap.Modal(document.getElementById('itemDetailModal'));
+          modal.show();
+
+          // 自己的商品不显示「立即购买」（优先用后端的 is_mine，避免 id 类型不一致）
+          const buyBtn = document.getElementById('btn-create-order');
+          const uid = api.userId != null && api.userId !== '' ? Number(api.userId) : NaN;
+          const isOwn = item.is_mine === true || (!Number.isNaN(uid) && Number(item.seller.id) === uid);
+          if (isOwn) {
+            buyBtn.style.display = 'none';
+          } else {
+            buyBtn.style.display = 'inline-block';
+            buyBtn.onclick = () => {
+              modal.hide();
+              showOrderModal(item);
+            };
+          }
+        } else {
+          showToast(data.message || '加载详情失败', 'danger');
+        }
+      } catch (error) {
+        console.error('加载详情失败:', error);
+        showToast('网络错误', 'danger');
+      }
+    };
+
+    // 显示下单模态框
+    const showOrderModal = (item) => {
+      document.getElementById('orderItemInfo').innerHTML = `
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h6 class="mb-1">${item.title}</h6>
+                <small class="text-muted">卖家：${item.seller.username}</small>
+              </div>
+              <span class="text-danger fw-bold">${formatPrice(item.price)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 预填价格和交易地点
+      document.getElementById('orderPrice').value = item.price;
+      document.getElementById('orderTradeLocation').value = item.trade_location;
+
+      const modal = new bootstrap.Modal(document.getElementById('orderModal'));
+      modal.show();
+
+      // 绑定提交事件
+      document.getElementById('btn-submit-order').onclick = () => submitOrder(item.id);
+    };
+
+    // 提交订单
+    const submitOrder = async (itemId) => {
+      const agreedPrice = parseFloat(document.getElementById('orderPrice').value);
+      const paymentMethod = document.getElementById('orderPaymentMethod').value;
+      const buyerContact = document.getElementById('orderBuyerContact').value.trim();
+      const tradeLocation = document.getElementById('orderTradeLocation').value.trim();
+      const tradeDatetime = document.getElementById('orderTradeDatetime').value;
+      const notes = document.getElementById('orderNotes').value.trim();
+
+      // 验证
+      if (!agreedPrice || agreedPrice <= 0) return showToast('请输入有效价格', 'warning');
+      if (!buyerContact) return showToast('请输入联系方式', 'warning');
+      if (!tradeLocation) return showToast('请输入交易地点', 'warning');
+
+      try {
+        const response = await fetch(api.create_order, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken
+          },
+          body: JSON.stringify({
+            item_id: itemId,
+            agreed_price: agreedPrice,
+            payment_method: paymentMethod,
+            buyer_contact: buyerContact,
+            trade_location: tradeLocation,
+            trade_datetime: tradeDatetime || null,
+            notes: notes
+          })
+        });
+
+        const rawText = await response.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch (e) {
+          showToast('服务器返回异常，请检查是否已登录后重试', 'danger');
+          return;
+        }
+        if (response.ok) {
+          showToast(data.message || '订单提交成功！请等待卖家确认', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('orderModal')).hide();
+          document.getElementById('orderForm').reset();
+          if (typeof loadStats === 'function') loadStats();
+          if (typeof FleaMarket !== 'undefined' && FleaMarket.loadMyOrders) {
+            FleaMarket.loadMyOrders('buyer');
+          }
+        } else {
+          showToast(data.message || '提交失败', 'danger');
+        }
+      } catch (error) {
+        console.error('提交订单失败:', error);
+        showToast('网络错误，请稍后重试', 'danger');
+      }
+    };
+  </script>
+
+  <!-- 商品详情模态框 -->
+  <div class="modal fade" id="itemDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content" style="min-height: 600px;">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title" id="itemDetailTitle">商品详情</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- 小红书风格布局 -->
+          <div class="row" id="itemDetailBody">
+            <!-- 商品详情内容将在这里动态加载 -->
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <button type="button" class="btn btn-success" id="btn-create-order">立即购买</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图片放大预览模态框 -->
+  <div class="modal fade" id="imagePreviewModal" tabindex="-1" onclick="closeImagePreview(event)">
+    <div class="modal-dialog modal-fullscreen">
+      <div class="modal-content bg-dark">
+        <div class="modal-header border-0 position-absolute top-0 end-0 z-3">
+          <button type="button" class="btn-close btn-close-white" onclick="closeImagePreview()"></button>
+        </div>
+        <div class="modal-body d-flex align-items-center justify-content-center p-0">
+          <div id="imagePreviewContainer" class="text-center">
+            <!-- 放大图片将在这里显示 -->
+          </div>
+        </div>
+        <div class="modal-footer border-0 justify-content-center">
+          <span class="text-white-50" id="imagePreviewCounter">1 / 1</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下单模态框 -->
+  <div class="modal fade" id="orderModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">确认订单</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="orderItemInfo" class="mb-3">
+            <!-- 商品信息将在这里显示 -->
+          </div>
+          <form id="orderForm">
+            <div class="mb-3">
+              <label class="form-label">成交价格 *</label>
+              <input type="number" class="form-control" id="orderPrice" step="0.01" min="0">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">支付方式 *</label>
+              <select class="form-select" id="orderPaymentMethod">
+                <option value="cash">现金</option>
+                <option value="transfer">转账</option>
+                <option value="online">在线支付</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">您的联系方式 *</label>
+              <input type="text" class="form-control" id="orderBuyerContact" placeholder="手机号/微信号/QQ号">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">交易地点 *</label>
+              <input type="text" class="form-control" id="orderTradeLocation" placeholder="宿舍楼/教学楼/其他地点">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">约定交易时间</label>
+              <input type="datetime-local" class="form-control" id="orderTradeDatetime">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">备注信息</label>
+              <textarea class="form-control" id="orderNotes" rows="2" placeholder="其他说明..."></textarea>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="btn-submit-order">提交订单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的商品模态框 -->
+  <div class="modal fade" id="myItemsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="fas fa-box me-2"></i>我的商品
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="myItemsLoading" class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+              <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2">正在加载您的商品...</p>
+          </div>
+          <div id="myItemsContent" style="display: none;">
+            <div id="myItemsList" class="row g-3">
+              <!-- 商品列表将在这里显示 -->
+            </div>
+            <div id="myItemsEmpty" class="text-center py-5" style="display: none;">
+              <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+              <h5 class="text-muted">您还没有发布商品</h5>
+              <p class="text-muted">点击"发布商品"开始出售您的物品吧！</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <button type="button" class="btn btn-primary" onclick="bootstrap.Modal.getInstance(document.getElementById('myItemsModal')).hide(); showPostBox();">
+            <i class="fas fa-plus me-1"></i>发布商品
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的订单模态框 -->
+  <div class="modal fade" id="myOrdersModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="fas fa-shopping-cart me-2"></i>我的订单
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="myOrdersLoading" class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+              <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2">正在加载您的订单...</p>
+          </div>
+          <div id="myOrdersContent" style="display: none;">
+            <!-- 角色切换：买家 / 卖家 -->
+            <div class="d-flex justify-content-end mb-2">
+              <div class="btn-group btn-group-sm" role="group" aria-label="订单角色切换">
+                <button type="button" class="btn btn-primary active" id="myOrdersRoleBuyer">作为买家</button>
+                <button type="button" class="btn btn-outline-secondary" id="myOrdersRoleSeller">作为卖家</button>
+              </div>
+            </div>
+            <div id="myOrdersList">
+              <!-- 订单列表将在这里显示 -->
+            </div>
+            <div id="myOrdersEmpty" class="text-center py-5" style="display: none;">
+              <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+              <h5 class="text-muted">您还没有订单记录</h5>
+              <p class="text-muted">开始浏览商品并下单吧！</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的收藏模态框 -->
+  <div class="modal fade" id="myFavoritesModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="fas fa-heart me-2"></i>我的收藏
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="myFavoritesLoading" class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+              <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2">正在加载您的收藏...</p>
+          </div>
+          <div id="myFavoritesContent" style="display: none;">
+            <div id="myFavoritesList" class="row g-3">
+              <!-- 收藏列表将在这里显示 -->
+            </div>
+            <div id="myFavoritesEmpty" class="text-center py-5" style="display: none;">
+              <i class="fas fa-heart-broken fa-3x text-muted mb-3"></i>
+              <h5 class="text-muted">您的收藏夹是空的</h5>
+              <p class="text-muted">浏览商品并点击爱心图标来收藏心仪的物品！</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商品举报模态框 -->
+  <div class="modal fade" id="reportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-flag me-2"></i>举报商品</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted mb-3">请选择举报原因：</p>
+          <div class="report-reasons">
+            <div class="report-reason-item" data-reason="spam" onclick="selectReportReason(this)">
+              <i class="fas fa-ad me-2 text-warning"></i>垃圾广告
+            </div>
+            <div class="report-reason-item" data-reason="fraud" onclick="selectReportReason(this)">
+              <i class="fas fa-exclamation-triangle me-2 text-danger"></i>疑似欺诈
+            </div>
+            <div class="report-reason-item" data-reason="inappropriate" onclick="selectReportReason(this)">
+              <i class="fas fa-exclamation-circle me-2 text-info"></i>内容违规
+            </div>
+            <div class="report-reason-item" data-reason="counterfeit" onclick="selectReportReason(this)">
+              <i class="fas fa-ban me-2 text-secondary"></i>假冒伪劣
+            </div>
+            <div class="report-reason-item" data-reason="other" onclick="selectReportReason(this)">
+              <i class="fas fa-ellipsis-h me-2 text-muted"></i>其他原因
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="form-label">详细说明（选填）：</label>
+            <textarea id="report-description" class="form-control" rows="3" placeholder="请补充说明举报的具体情况..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-danger" id="submit-report-btn" onclick="submitReport()">
+            <i class="fas fa-paper-plane me-1"></i>提交举报
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 信誉评价模态框 -->
+  <div class="modal fade" id="ratingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-star me-2 text-warning"></i>交易评价</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-center mb-3">请为本次交易评分：</p>
+          <div class="rating-stars" id="rating-stars">
+            <i class="fas fa-star star" data-rating="1"></i>
+            <i class="fas fa-star star" data-rating="2"></i>
+            <i class="fas fa-star star" data-rating="3"></i>
+            <i class="fas fa-star star" data-rating="4"></i>
+            <i class="fas fa-star star" data-rating="5"></i>
+          </div>
+          <div class="text-center text-muted mb-3">
+            <span id="rating-text">点击星星评分</span>
+          </div>
+          <div class="mt-3">
+            <label class="form-label">评价内容（选填）：</label>
+            <textarea id="rating-comment" class="form-control" rows="2" placeholder="分享您的交易体验..."></textarea>
+          </div>
+          <input type="hidden" id="rating-target-id" value="">
+          <input type="hidden" id="rating-target-type" value="">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="submit-rating-btn" onclick="submitRating()">
+            <i class="fas fa-check me-1"></i>提交评价
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 信誉详情查看模态框 -->
+  <div class="modal fade" id="reputationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-medal me-2 text-warning"></i>信誉档案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body" id="reputation-modal-body">
+          <!-- 动态内容 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 跳蚤市场管理对象
+    const FleaMarket = {
+      // 显示我的商品模态框
+      showMyItemsModal: async function() {
+        const modal = new bootstrap.Modal(document.getElementById('myItemsModal'));
+        modal.show();
+
+        try {
+          document.getElementById('myItemsLoading').style.display = 'block';
+          document.getElementById('myItemsContent').style.display = 'none';
+
+          const response = await fetch(api.myItems, {
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate'
+            }
+          });
+          const data = await response.json();
+
+          document.getElementById('myItemsLoading').style.display = 'none';
+          document.getElementById('myItemsContent').style.display = 'block';
+
+          const container = document.getElementById('myItemsList');
+          const emptyState = document.getElementById('myItemsEmpty');
+
+          if (data.items && data.items.length > 0) {
+            container.innerHTML = data.items.map(item => this.renderMyItemCard(item)).join('');
+            container.style.display = 'block';
+            emptyState.style.display = 'none';
+          } else {
+            container.style.display = 'none';
+            emptyState.style.display = 'block';
+          }
+        } catch (error) {
+          console.error('加载我的商品失败:', error);
+          showToast('加载我的商品失败，请稍后重试', 'error');
+        }
+      },
+
+      // 显示我的订单模态框
+      // 显示我的订单模态框（默认以买家身份）
+      showMyOrdersModal: async function() {
+        const modal = new bootstrap.Modal(document.getElementById('myOrdersModal'));
+        modal.show();
+        await this.loadMyOrders('buyer');
+      },
+
+      // 加载我的订单（role: buyer / seller）
+      loadMyOrders: async function(role = 'buyer') {
+        try {
+          document.getElementById('myOrdersLoading').style.display = 'block';
+          document.getElementById('myOrdersContent').style.display = 'none';
+
+          const url = `${api.myOrders}?role=${role}`;
+          const response = await fetch(url, { credentials: 'same-origin' });
+          const rawText = await response.text();
+          let data = {};
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch (e) {
+            document.getElementById('myOrdersLoading').style.display = 'none';
+            document.getElementById('myOrdersContent').style.display = 'block';
+            showToast('订单接口返回异常（可能未登录或会话过期），请刷新页面', 'danger');
+            return;
+          }
+
+          document.getElementById('myOrdersLoading').style.display = 'none';
+          document.getElementById('myOrdersContent').style.display = 'block';
+
+          const container = document.getElementById('myOrdersList');
+          const emptyState = document.getElementById('myOrdersEmpty');
+
+          if (!response.ok) {
+            showToast(data.message || `加载订单失败（${response.status}）`, 'danger');
+            container.innerHTML = '';
+            container.style.display = 'none';
+            emptyState.style.display = 'block';
+            return;
+          }
+
+          if (!Array.isArray(data.orders)) {
+            showToast(data.message || '订单数据格式异常', 'danger');
+            container.innerHTML = '';
+            container.style.display = 'none';
+            emptyState.style.display = 'block';
+            return;
+          }
+
+          if (data.orders && data.orders.length > 0) {
+            container.innerHTML = data.orders.map(order => this.renderOrderCard(order)).join('');
+            container.style.display = 'block';
+            emptyState.style.display = 'none';
+          } else {
+            container.style.display = 'none';
+            emptyState.style.display = 'block';
+          }
+
+          // 更新角色切换按钮状态
+          const buyerBtn = document.getElementById('myOrdersRoleBuyer');
+          const sellerBtn = document.getElementById('myOrdersRoleSeller');
+          if (buyerBtn && sellerBtn) {
+            if (role === 'seller') {
+              buyerBtn.classList.remove('btn-primary', 'active');
+              buyerBtn.classList.add('btn-outline-primary');
+              sellerBtn.classList.remove('btn-outline-secondary');
+              sellerBtn.classList.add('btn-primary', 'active');
+            } else {
+              sellerBtn.classList.remove('btn-primary', 'active');
+              sellerBtn.classList.add('btn-outline-secondary');
+              buyerBtn.classList.remove('btn-outline-primary');
+              buyerBtn.classList.add('btn-primary', 'active');
+            }
+          }
+        } catch (error) {
+          console.error('加载我的订单失败:', error);
+          showToast('加载我的订单失败，请稍后重试', 'error');
+        }
+      },
+
+      // 显示我的收藏模态框
+      showMyFavoritesModal: async function() {
+        const modal = new bootstrap.Modal(document.getElementById('myFavoritesModal'));
+        modal.show();
+
+        try {
+          document.getElementById('myFavoritesLoading').style.display = 'block';
+          document.getElementById('myFavoritesContent').style.display = 'none';
+
+          const response = await fetch(api.myFavorites, {
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Pragma': 'no-cache',
+              'Expires': '0'
+            }
+          });
+          const data = await response.json();
+
+          document.getElementById('myFavoritesLoading').style.display = 'none';
+          document.getElementById('myFavoritesContent').style.display = 'block';
+
+          const container = document.getElementById('myFavoritesList');
+          const emptyState = document.getElementById('myFavoritesEmpty');
+
+          if (data.items && data.items.length > 0) {
+            container.innerHTML = data.items.map(item => `
+              <div class="col-md-6 col-lg-4 mb-3">
+                <div class="card h-100">
+                  <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                      <h6 class="card-title mb-0 text-truncate" title="${item.title}">${item.title}</h6>
+                      <span class="price-badge">${formatPrice(item.price)}</span>
+                    </div>
+                    <p class="card-text small text-muted mb-2">${item.description || '暂无描述'}</p>
+                    <div class="d-flex justify-content-between align-items-center">
+                      <span class="badge bg-secondary">${item.category_display || item.category}</span>
+                      <small class="text-muted">${item.quality_display || item.quality}</small>
+                    </div>
+                    <div class="mt-2 text-end">
+                      <button class="btn btn-sm btn-outline-primary" onclick="FleaMarket.openItemFromFavorites(${item.id})">
+                        <i class="fas fa-eye"></i> 查看
+                      </button>
+                      <button class="btn btn-sm btn-outline-danger" onclick="toggleFavorite(${item.id}, event); return false;">
+                        <i class="fas fa-heart-broken" style="pointer-events: none;"></i> 取消收藏
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('');
+            container.style.display = 'block';
+            emptyState.style.display = 'none';
+          } else {
+            container.style.display = 'none';
+            emptyState.style.display = 'block';
+          }
+        } catch (error) {
+          console.error('加载我的收藏失败:', error);
+          showToast('加载我的收藏失败，请稍后重试', 'error');
+        }
+      },
+
+      // 从“我的收藏”中查看商品详情：先关闭收藏弹窗，再打开详情弹窗
+      openItemFromFavorites: function(itemId) {
+        const favModalEl = document.getElementById('myFavoritesModal');
+        const favModal = favModalEl ? bootstrap.Modal.getInstance(favModalEl) : null;
+        if (favModal) {
+          favModal.hide();
+        }
+        window.showItemDetail(itemId);
+      },
+
+      // 渲染我的商品卡片
+      renderMyItemCard: function(item) {
+        const statusBadge = {
+          'active': '<span class="badge bg-success">上架中</span>',
+          'sold': '<span class="badge bg-warning">已售出</span>',
+          'inactive': '<span class="badge bg-secondary">已下架</span>',
+          'expired': '<span class="badge bg-danger">已过期</span>'
+        }[item.status] || '<span class="badge bg-secondary">未知</span>';
+
+        return `
+          <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <h6 class="card-title mb-1 text-truncate" title="${item.title}">${item.title}</h6>
+                  ${statusBadge}
+                </div>
+                <p class="card-text small text-muted mb-2">${item.description || '暂无描述'}</p>
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-primary">${formatPrice(item.price)}</span>
+                  <small class="text-muted">${item.views}次浏览</small>
+                </div>
+                <div class="mt-2 text-end">
+                  <button class="btn btn-sm btn-outline-primary me-1" onclick="window.showItemDetail(${item.id})">
+                    <i class="fas fa-eye"></i> 查看
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="FleaMarket.editItem(${item.id})">
+                    <i class="fas fa-edit"></i> 编辑
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      // 渲染订单卡片（基础版本，后面会被带评价按钮的版本覆盖）
+      renderOrderCard: function(order) {
+        const statusBadge = {
+          'pending': '<span class="badge bg-warning">待确认</span>',
+          'confirmed': '<span class="badge bg-info">已确认</span>',
+          'completed': '<span class="badge bg-success">已完成</span>',
+          'cancelled': '<span class="badge bg-danger">已取消</span>'
+        }[order.status] || '<span class="badge bg-secondary">未知</span>';
+
+        const roleLabel = order.role === 'seller' ? '卖家' : '买家';
+        const otherLabel = order.role === 'seller' ? '买家' : '卖家';
+
+        return `
+          <div class="card mb-3">
+            <div class="card-body">
+              <div class="row align-items-center">
+                <div class="col-md-2">
+                  <img src="${order.item.image || '/static/images/no-image.png'}"
+                       class="img-fluid rounded" style="max-height: 80px;" alt="${order.item.title}">
+                </div>
+                <div class="col-md-6">
+                  <h6 class="mb-1">${order.item.title}</h6>
+                  <p class="mb-1 small text-muted">${order.item.description || ''}</p>
+                  <p class="mb-0 small">${otherLabel}: ${order.other_party.username}</p>
+                </div>
+                <div class="col-md-2">
+                  <div class="fw-bold">${formatPrice(order.agreed_price)}</div>
+                  <div class="small text-muted">${order.payment_method}</div>
+                </div>
+                <div class="col-md-2 text-end">
+                  ${statusBadge}
+                  <div class="small text-muted mt-1">${formatTime(order.created_at)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      // 编辑商品
+      editItem: function(itemId) {
+        // 这里可以实现编辑功能，或者跳转到编辑页面
+        showToast('编辑功能开发中...', 'info');
+      }
+    };
+
+    // ============ 举报功能 ============
+    let currentReportItemId = null;
+    let selectedReportReason = '';
+
+    function reportItem(itemId) {
+      if (!api.userId || api.userId === '0') {
+        showToast('请先登录后再举报', 'warning');
+        return;
+      }
+      currentReportItemId = itemId;
+      selectedReportReason = '';
+      // 重置选择状态
+      document.querySelectorAll('.report-reason-item').forEach(el => {
+        el.classList.remove('selected');
+      });
+      document.getElementById('report-description').value = '';
+      const modal = new bootstrap.Modal(document.getElementById('reportModal'));
+      modal.show();
     }
-    toggleBtn.addEventListener("click", ()=>{
-      const isOpen = postBox.style.display !== "none";
-      showPostBox(!isOpen);
-    });
-    const params = new URLSearchParams(window.location.search);
-    if(params.get("action")==="post") showPostBox(true);
-    else showPostBox(false);
 
-    loadAll();
+    function selectReportReason(element) {
+      document.querySelectorAll('.report-reason-item').forEach(el => {
+        el.classList.remove('selected');
+      });
+      element.classList.add('selected');
+      selectedReportReason = element.dataset.reason;
+    }
+
+    async function submitReport() {
+      if (!selectedReportReason) {
+        showToast('请选择举报原因', 'warning');
+        return;
+      }
+
+      const description = document.getElementById('report-description').value.trim();
+
+      try {
+        const response = await fetch(`/api/flea-market/items/${currentReportItemId}/report/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken
+          },
+          body: JSON.stringify({
+            reason: selectedReportReason,
+            description: description
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          showToast('举报提交成功，我们会尽快处理', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('reportModal')).hide();
+        } else {
+          showToast(data.message || '举报提交失败', 'error');
+        }
+      } catch (error) {
+        console.error('举报失败:', error);
+        showToast('网络错误，请稍后重试', 'error');
+      }
+    }
+
+    // ============ 评价功能 ============
+    let currentRating = 0;
+    const ratingTexts = ['非常差', '较差', '一般', '不错', '非常满意'];
+
+    // 初始化星星评分
+    document.addEventListener('DOMContentLoaded', function() {
+      const stars = document.querySelectorAll('#rating-stars .star');
+      stars.forEach(star => {
+        star.addEventListener('click', function() {
+          currentRating = parseInt(this.dataset.rating);
+          updateStars(currentRating);
+          document.getElementById('rating-text').textContent = ratingTexts[currentRating - 1];
+        });
+        star.addEventListener('mouseenter', function() {
+          const rating = parseInt(this.dataset.rating);
+          updateStars(rating);
+        });
+        star.addEventListener('mouseleave', function() {
+          updateStars(currentRating);
+          document.getElementById('rating-text').textContent = currentRating ? ratingTexts[currentRating - 1] : '点击星星评分';
+        });
+      });
+    });
+
+    function updateStars(rating) {
+      const stars = document.querySelectorAll('#rating-stars .star');
+      stars.forEach((star, index) => {
+        star.classList.toggle('active', index < rating);
+      });
+    }
+
+    function openRatingModal(targetId, targetType) {
+      if (!api.userId || api.userId === '0') {
+        showToast('请先登录后再评价', 'warning');
+        return;
+      }
+      currentRating = 0;
+      updateStars(0);
+      document.getElementById('rating-text').textContent = '点击星星评分';
+      document.getElementById('rating-comment').value = '';
+      document.getElementById('rating-target-id').value = targetId;
+      document.getElementById('rating-target-type').value = targetType;
+      const modal = new bootstrap.Modal(document.getElementById('ratingModal'));
+      modal.show();
+    }
+
+    async function submitRating() {
+      if (currentRating === 0) {
+        showToast('请选择评分星级', 'warning');
+        return;
+      }
+
+      const targetId = document.getElementById('rating-target-id').value;
+      const targetType = document.getElementById('rating-target-type').value;
+      const comment = document.getElementById('rating-comment').value.trim();
+
+      try {
+        const response = await fetch('/api/flea-market/rate/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken
+          },
+          body: JSON.stringify({
+            target_id: targetId,
+            target_type: targetType,
+            rating: currentRating,
+            comment: comment
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          showToast('评价提交成功，感谢您的反馈！', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('ratingModal')).hide();
+          // 刷新订单列表
+          FleaMarket.showMyOrdersModal();
+        } else {
+          showToast(data.message || '评价提交失败', 'error');
+        }
+      } catch (error) {
+        console.error('评价失败:', error);
+        showToast('网络错误，请稍后重试', 'error');
+      }
+    }
+
+    // ============ 信誉查看功能 ============
+    async function viewReputation(userId) {
+      try {
+        const response = await fetch(`/api/users/${userId}/reputation/`);
+        const data = await response.json();
+
+        if (response.ok) {
+          const modalBody = document.getElementById('reputation-modal-body');
+          modalBody.innerHTML = `
+            <div class="reputation-detail">
+              <div class="reputation-score">
+                <div class="score-value">${data.average_rating.toFixed(1)}</div>
+                <div class="score-label">综合评分</div>
+              </div>
+              <div class="reputation-score">
+                <div class="score-value">${data.total_ratings}</div>
+                <div class="score-label">评价次数</div>
+              </div>
+              <div class="reputation-score">
+                <div class="score-value">${data.level}</div>
+                <div class="score-label">信誉等级</div>
+              </div>
+            </div>
+            <div class="text-center mb-3">
+              <div class="rating-stars" style="justify-content:center;">
+                ${[1,2,3,4,5].map(i => `
+                  <i class="fas fa-star ${i <= Math.round(data.average_rating) ? 'active' : ''}" style="color:#ffc107; font-size:1.2rem;"></i>
+                `).join('')}
+              </div>
+            </div>
+            <div class="text-muted text-center small">
+              信誉等级基于交易评分计算，等级越高代表信誉越好
+            </div>
+          `;
+          const modal = new bootstrap.Modal(document.getElementById('reputationModal'));
+          modal.show();
+        } else {
+          showToast(data.message || '获取信誉信息失败', 'error');
+        }
+      } catch (error) {
+        console.error('获取信誉信息失败:', error);
+        showToast('网络错误，请稍后重试', 'error');
+      }
+    }
+
+    // 修改订单卡片，添加评价/取消按钮
+    FleaMarket.renderOrderCard = function(order) {
+      const orderStatus = String(order.status || '').trim().toLowerCase();
+      const statusBadge = {
+        'pending': '<span class="badge bg-warning">待确认</span>',
+        'confirmed': '<span class="badge bg-info">已确认</span>',
+        'completed': '<span class="badge bg-success">已完成</span>',
+        'cancelled': '<span class="badge bg-danger">已取消</span>'
+      }[orderStatus] || '<span class="badge bg-secondary">未知</span>';
+
+      // 信誉等级显示
+      const sellerReputation = order.item.seller_reputation_level ?
+        `<span class="reputation-badge" onclick="event.stopPropagation(); viewReputation(${order.item.seller_id})"><i class="fas fa-medal"></i>${order.item.seller_reputation_level}</span>` : '';
+
+      // 评价按钮（仅已完成订单且未评价过）
+      const canRate = orderStatus === 'completed' && !order.has_rated;
+      const rateButton = canRate ?
+        `<button class="btn btn-sm btn-outline-warning ms-2" onclick="event.stopPropagation(); openRatingModal(${order.id}, 'order')">
+          <i class="fas fa-star me-1"></i>评价
+        </button>` : '';
+
+      // 取消按钮（买家、且状态为待确认时可取消）
+      const canCancel = orderStatus === 'pending' && order.role === 'buyer';
+      const cancelButton = canCancel ?
+        `<button class="btn btn-sm btn-outline-danger ms-2" onclick="event.stopPropagation(); FleaMarket.cancelOrder(${order.id})">
+          <i class="fas fa-times me-1"></i>取消订单
+        </button>` : '';
+
+      const roleLabel = order.role === 'seller' ? '卖家' : '买家';
+      const otherLabel = order.role === 'seller' ? '买家' : '卖家';
+
+      // 卖家视角下展示买家联系方式（如果有）
+      const buyerContact = order.role === 'seller' && order.buyer_contact
+        ? `<div class="small text-muted mt-1">买家联系方式：${order.buyer_contact}</div>`
+        : '';
+
+      return `
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="row align-items-center">
+              <div class="col-md-2">
+                <img src="${order.item.image || '/static/images/no-image.png'}"
+                     class="img-fluid rounded" style="max-height: 80px;" alt="${order.item.title}">
+              </div>
+              <div class="col-md-5">
+                <h6 class="mb-1">${order.item.title}</h6>
+                <p class="mb-1 small text-muted">${order.item.description || ''}</p>
+                <p class="mb-0 small">
+                  ${otherLabel}: ${order.other_party.username}
+                  ${sellerReputation}
+                </p>
+                ${buyerContact}
+              </div>
+              <div class="col-md-2">
+                <div class="fw-bold">${formatPrice(order.agreed_price)}</div>
+                <div class="small text-muted">${order.payment_method}</div>
+              </div>
+              <div class="col-md-3 text-end">
+                ${statusBadge}
+                <div class="small text-muted mt-1">${formatTime(order.created_at)}</div>
+                ${rateButton}${cancelButton}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    // 取消订单（买家端）
+    FleaMarket._cancelOrderBusy = false;
+    FleaMarket.cancelOrder = async function(orderId) {
+      if (!confirm('确定要取消该订单吗？')) {
+        return;
+      }
+      if (FleaMarket._cancelOrderBusy) return;
+      FleaMarket._cancelOrderBusy = true;
+      try {
+        const response = await fetch(`/api/flea-market/orders/${orderId}/status/`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': api.csrfToken,
+          },
+          body: JSON.stringify({ status: 'cancelled' }),
+        });
+        const raw = await response.text();
+        let data = {};
+        try {
+          data = raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          showToast('服务器返回异常，请刷新页面', 'danger');
+          return;
+        }
+        if (response.ok) {
+          showToast(data.already_cancelled ? '该订单已处于取消状态' : '订单已取消', 'success');
+          const listEl = document.getElementById('myOrdersList');
+          const rm = listEl && listEl.querySelector(`[data-flea-order-id="${orderId}"]`);
+          if (rm) rm.remove();
+          await FleaMarket.loadMyOrders('buyer');
+          if (typeof loadStats === 'function') loadStats();
+        } else {
+          showToast(data.message || '取消失败', 'danger');
+        }
+      } catch (error) {
+        console.error('取消订单失败:', error);
+        showToast('网络错误，请稍后重试', 'danger');
+      } finally {
+        FleaMarket._cancelOrderBusy = false;
+      }
+    };
+
+    console.log('✅ 跳蚤市场功能修复补丁已加载');
   </script>
 </body>
 </html>

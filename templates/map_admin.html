@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地图管理 - 管理员</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: #f5f7fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+        .map-container {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        #map-canvas {
+            width: 100%;
+            height: 600px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            background: #e8f5e9;
+            cursor: crosshair;
+        }
+        #map-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .soil-marker {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 3px solid #2e7d32;
+            background: rgba(76, 175, 80, 0.3);
+            cursor: move;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #1b5e20;
+            transition: all 0.3s;
+            user-select: none;
+        }
+        .soil-marker:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(46, 125, 50, 0.4);
+            z-index: 10;
+        }
+        .soil-marker.planted {
+            background: rgba(76, 175, 80, 0.7);
+            border-color: #1b5e20;
+        }
+        /* 命名权标记 - 黄色 */
+        .soil-marker.naming-right {
+            border-color: #f57c00;
+            background: rgba(255, 152, 0, 0.3);
+            color: #e65100;
+        }
+        .soil-marker.naming-right:hover {
+            box-shadow: 0 4px 12px rgba(245, 124, 0, 0.4);
+        }
+        .soil-marker.naming-right.planted {
+            background: rgba(255, 152, 0, 0.7);
+            border-color: #e65100;
+        }
+        .soil-marker.dragging {
+            opacity: 0.7;
+            cursor: grabbing;
+        }
+        .control-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .btn-upload {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-upload:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .area-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .area-item {
+            padding: 1rem;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .area-item:hover {
+            background: #f5f5f5;
+            border-color: #667eea;
+        }
+        .area-item.selected {
+            background: #e3f2fd;
+            border-color: #2196f3;
+        }
+    </style>
+</head>
+<body>
+    {% csrf_token %}
+    
+    <div class="admin-header">
+        <div class="container">
+            <h1><i class="fas fa-map-marked-alt"></i> 校园地图管理</h1>
+            <p class="mb-0">拖拽土壤区域标记到合适的位置</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="row">
+            <!-- 左侧：地图画布 -->
+            <div class="col-lg-8">
+                <div class="map-container">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4><i class="fas fa-map"></i> 地图画布</h4>
+                        <div>
+                            <button class="btn btn-sm btn-outline-primary" onclick="resetZoom()">
+                                <i class="fas fa-search-minus"></i> 重置视图
+                            </button>
+                            <button class="btn btn-sm btn-success" onclick="saveAllPositions()">
+                                <i class="fas fa-save"></i> 保存所有位置
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="map-canvas">
+                        <img id="map-image" src="" alt="校园地图" style="display:none;">
+                        <div id="markers-container"></div>
+                    </div>
+                    
+                    <div class="mt-3 text-muted">
+                        <small>
+                            <i class="fas fa-info-circle"></i> 
+                            提示：拖拽圆形标记到合适位置，点击标记查看详情 | 
+                            <span class="badge" style="background: rgba(76, 175, 80, 0.5); color: #1b5e20;">绿色</span> = 种植权 | 
+                            <span class="badge" style="background: rgba(255, 152, 0, 0.5); color: #e65100;">黄色</span> = 命名权
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：控制面板 -->
+            <div class="col-lg-4">
+                <!-- 上传地图 -->
+                <div class="control-panel mb-3">
+                    <h5><i class="fas fa-upload"></i> 上传地图</h5>
+                    <form id="upload-form" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label class="form-label">地图名称</label>
+                            <input type="text" class="form-control" id="map-name" value="校园地图" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">地图图片</label>
+                            <input type="file" class="form-control" id="map-file" accept="image/*" required>
+                        </div>
+                        <div class="row">
+                            <div class="col-6">
+                                <label class="form-label">宽度(px)</label>
+                                <input type="number" class="form-control" id="map-width" value="1000">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">高度(px)</label>
+                                <input type="number" class="form-control" id="map-height" value="800">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-upload w-100 mt-3">
+                            <i class="fas fa-cloud-upload-alt"></i> 上传地图
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 土壤区域列表 -->
+                <div class="control-panel">
+                    <h5><i class="fas fa-list"></i> 土壤区域列表</h5>
+                    <div class="area-list" id="area-list">
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-spinner fa-spin"></i> 加载中...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let soilAreas = [];
+        let selectedArea = null;
+        let draggedMarker = null;
+        let mapData = null;
+
+        // 获取CSRF Token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // 加载地图数据
+        async function loadMapData() {
+            try {
+                const response = await fetch('/api/map/soil/data/');
+                const data = await response.json();
+                
+                mapData = data.map;
+                soilAreas = data.areas;
+                
+                // 显示地图图片
+                if (mapData.image) {
+                    const mapImage = document.getElementById('map-image');
+                    mapImage.src = mapData.image;
+                    mapImage.style.display = 'block';
+                }
+                
+                // 渲染标记
+                renderMarkers();
+                renderAreaList();
+                
+                console.log('✅ 地图数据加载完成', data);
+            } catch (error) {
+                console.error('❌ 加载地图数据失败:', error);
+                alert('加载地图数据失败');
+            }
+        }
+
+        // 渲染地图标记
+        function renderMarkers() {
+            const container = document.getElementById('markers-container');
+            container.innerHTML = '';
+            
+            soilAreas.forEach(area => {
+                const marker = createMarker(area);
+                container.appendChild(marker);
+            });
+        }
+
+        // 创建标记
+        function createMarker(area) {
+            const marker = document.createElement('div');
+            // 根据产品类型添加不同的样式类
+            let className = 'soil-marker';
+            if (area.product_type === 'naming_right') {
+                className += ' naming-right';
+            }
+            if (area.planted) {
+                className += ' planted';
+            }
+            marker.className = className;
+            marker.id = `marker-${area.id}`;
+            marker.dataset.areaId = area.id;
+            
+            // 设置位置（相对于地图容器）
+            const canvas = document.getElementById('map-canvas');
+            const x = (area.pos_x / (mapData?.width || 1000)) * canvas.offsetWidth;
+            const y = (area.pos_y / (mapData?.height || 800)) * canvas.offsetHeight;
+            
+            marker.style.left = (x - 30) + 'px';
+            marker.style.top = (y - 30) + 'px';
+            marker.textContent = area.name;
+            
+            // 拖拽事件
+            marker.addEventListener('mousedown', startDrag);
+            marker.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectArea(area.id);
+            });
+            
+            return marker;
+        }
+
+        // 开始拖拽
+        function startDrag(e) {
+            e.preventDefault();
+            draggedMarker = e.target;
+            draggedMarker.classList.add('dragging');
+            
+            const canvas = document.getElementById('map-canvas');
+            const rect = canvas.getBoundingClientRect();
+            
+            function onMouseMove(e) {
+                const x = e.clientX - rect.left - 30;
+                const y = e.clientY - rect.top - 30;
+                
+                draggedMarker.style.left = Math.max(0, Math.min(x, rect.width - 60)) + 'px';
+                draggedMarker.style.top = Math.max(0, Math.min(y, rect.height - 60)) + 'px';
+            }
+            
+            function onMouseUp() {
+                draggedMarker.classList.remove('dragging');
+                
+                // 计算相对位置
+                const x = parseInt(draggedMarker.style.left) + 30;
+                const y = parseInt(draggedMarker.style.top) + 30;
+                
+                const pos_x = (x / rect.width) * (mapData?.width || 1000);
+                const pos_y = (y / rect.height) * (mapData?.height || 800);
+                
+                // 保存位置
+                savePosition(draggedMarker.dataset.areaId, pos_x, pos_y);
+                
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+                draggedMarker = null;
+            }
+            
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        }
+
+        // 保存位置
+        async function savePosition(areaId, pos_x, pos_y) {
+            try {
+                const response = await fetch(`/api/map/soil/area/${areaId}/position/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({ pos_x, pos_y })
+                });
+                
+                if (response.ok) {
+                    console.log('✅ 位置已保存');
+                    showToast('位置已保存', 'success');
+                } else {
+                    throw new Error('保存失败');
+                }
+            } catch (error) {
+                console.error('❌ 保存位置失败:', error);
+                alert('保存位置失败');
+            }
+        }
+
+        // 渲染区域列表
+        function renderAreaList() {
+            const list = document.getElementById('area-list');
+            list.innerHTML = '';
+            
+            soilAreas.forEach(area => {
+                const item = document.createElement('div');
+                item.className = 'area-item';
+                const productTypeText = area.product_type === 'naming_right' ? '命名权' : '种植权';
+                const productTypeBadge = area.product_type === 'naming_right' ? 'bg-warning' : 'bg-info';
+                
+                item.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${area.name}</strong>
+                            <div class="small text-muted">
+                                ${area.status_display} | ${area.area_size}㎡
+                            </div>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <span class="badge ${productTypeBadge}">
+                                ${productTypeText}
+                            </span>
+                            <span class="badge ${area.planted ? 'bg-success' : 'bg-secondary'}">
+                                ${area.planted ? '已种植' : '空闲'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+                item.onclick = () => selectArea(area.id);
+                list.appendChild(item);
+            });
+        }
+
+        // 选择区域
+        function selectArea(areaId) {
+            // 移除之前的选中状态
+            document.querySelectorAll('.area-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.querySelectorAll('.soil-marker').forEach(marker => {
+                marker.style.transform = '';
+            });
+            
+            // 添加新的选中状态
+            const marker = document.getElementById(`marker-${areaId}`);
+            if (marker) {
+                marker.style.transform = 'scale(1.2)';
+            }
+            
+            const areaItems = document.querySelectorAll('.area-item');
+            const index = soilAreas.findIndex(a => a.id === areaId);
+            if (index >= 0 && areaItems[index]) {
+                areaItems[index].classList.add('selected');
+                areaItems[index].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            
+            selectedArea = soilAreas.find(a => a.id === areaId);
+        }
+
+        // 上传地图
+        document.getElementById('upload-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('name', document.getElementById('map-name').value);
+            formData.append('map_image', document.getElementById('map-file').files[0]);
+            formData.append('width', document.getElementById('map-width').value);
+            formData.append('height', document.getElementById('map-height').value);
+            
+            try {
+                const response = await fetch('/api/map/upload/', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    alert('地图上传成功！');
+                    location.reload();
+                } else {
+                    throw new Error('上传失败');
+                }
+            } catch (error) {
+                console.error('❌ 上传地图失败:', error);
+                alert('上传地图失败');
+            }
+        });
+
+        // 显示提示
+        function showToast(message, type = 'info') {
+            // 简单的提示实现
+            const toast = document.createElement('div');
+            toast.className = `alert alert-${type} position-fixed top-0 start-50 translate-middle-x mt-3`;
+            toast.style.zIndex = '9999';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 2000);
+        }
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadMapData();
+        });
+    </script>
+</body>
+</html>
+

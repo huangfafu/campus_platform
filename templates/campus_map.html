@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园地图 - 绿色种植</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- 地图扩展功能模块 -->
+  <script src="/static/js/campus-map-extensions.js"></script>
+  <style>
+    :root {
+      --available-color: #28a745;
+      --planted-color: #17a2b8;
+      --reserved-color: #ffc107;
+      --maintenance-color: #dc3545;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    .map-container {
+      position: relative;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+    }
+    
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      /* 默认高度，可根据地图比例调整 */
+      min-height: 500px;
+      background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 100%);
+    }
+    
+    .map-image {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    
+    /* 地图标记点 */
+    .map-marker {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: all 0.3s ease;
+      z-index: 10;
+      border: 3px solid white;
+    }
+    
+    .map-marker:hover {
+      transform: translate(-50%, -50%) scale(1.2);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      z-index: 20;
+    }
+    
+    .map-marker.available {
+      background: linear-gradient(135deg, var(--available-color), #20c997);
+      animation: pulse-green 2s infinite;
+    }
+    
+    .map-marker.planted {
+      background: linear-gradient(135deg, var(--planted-color), #138496);
+    }
+    
+    .map-marker.reserved {
+      background: linear-gradient(135deg, var(--reserved-color), #d39e00);
+    }
+    
+    .map-marker.maintenance {
+      background: linear-gradient(135deg, var(--maintenance-color), #c82333);
+    }
+    
+    @keyframes pulse-green {
+      0% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.4);
+      }
+      70% {
+        box-shadow: 0 0 0 15px rgba(40, 167, 69, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0);
+      }
+    }
+    
+    /* 区域圆圈 */
+    .area-circle {
+      position: absolute;
+      border: 3px dashed;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    
+    .area-circle.available {
+      border-color: var(--available-color);
+      background: rgba(40, 167, 69, 0.1);
+    }
+    
+    .area-circle.planted {
+      border-color: var(--planted-color);
+      background: rgba(23, 162, 184, 0.1);
+    }
+    
+    /* 工具栏 */
+    .map-toolbar {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    /* 图例 */
+    .map-legend {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      z-index: 100;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+    
+    .legend-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    
+    /* 弹出卡片 */
+    .area-popup {
+      position: absolute;
+      background: white;
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      z-index: 50;
+      min-width: 220px;
+      display: none;
+    }
+    
+    .area-popup.show {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* 统计卡片 */
+    .stats-card {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    
+    .stats-number {
+      font-size: 28px;
+      font-weight: bold;
+      background: linear-gradient(135deg, #28a745, #17a2b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .stats-number.green {
+      background: linear-gradient(135deg, #28a745, #20c997);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .stats-number.blue {
+      background: linear-gradient(135deg, #17a2b8, #138496);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .stats-number.yellow {
+      background: linear-gradient(135deg, #ffc107, #d39e00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    /* 管理员模式 */
+    .admin-marker {
+      cursor: crosshair;
+    }
+    
+    .admin-marker:hover::after {
+      content: '+';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    
+    /* 缩放控制 */
+    .zoom-controls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    
+    .zoom-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: white;
+      border: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      font-size: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .zoom-btn:hover {
+      background: #f8f9fa;
+      transform: scale(1.05);
+    }
+    
+    /* 筛选面板 */
+    .filter-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    
+    /* 搜索框 */
+    .search-box {
+      position: relative;
+    }
+    
+    .search-box input {
+      padding-left: 40px;
+    }
+    
+    .search-box i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #6c757d;
+    }
+    
+    /* 通知样式 */
+    .toast-notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 9999;
+      max-width: 350px;
+    }
+    
+    /* 加载状态 */
+    .map-loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    
+    .spinner-grow {
+      width: 3rem;
+      height: 3rem;
+    }
+    
+    /* 响应式 */
+    @media (max-width: 768px) {
+      .map-legend {
+        position: relative;
+        bottom: auto;
+        left: auto;
+        margin-top: 15px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      
+      .zoom-controls {
+        bottom: auto;
+        top: 20px;
+      }
+      
+      .map-toolbar {
+        flex-direction: row;
+        top: auto;
+        bottom: 20px;
+        right: auto;
+        left: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  {% include "partials/nav.html" %}
+
+  <div class="container py-4">
+    <!-- 页面标题 -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h4 class="mb-1">
+          <i class="fas fa-map-marked-alt me-2 text-success"></i>
+          校园种植地图
+        </h4>
+        <p class="text-muted mb-0 small">查看校园内可种植区域和已种植情况</p>
+      </div>
+      
+      <!-- 搜索区域 -->
+      <div class="search-box" style="width: 250px;">
+        <i class="fas fa-search"></i>
+        <input type="text" class="form-control" id="area-search" placeholder="搜索区域名称...">
+      </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3 col-6">
+        <div class="stats-card">
+          <div class="stats-number" id="stat-total">{{ areas|length }}</div>
+          <div class="text-muted small">总区域</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="stats-card">
+          <div class="stats-number green">{{ available_count }}</div>
+          <div class="text-muted small">可种植</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="stats-card">
+          <div class="stats-number blue">{{ planted_count }}</div>
+          <div class="text-muted small">已种植</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="stats-card">
+          <div class="stats-number yellow">{{ my_plant_count }}</div>
+          <div class="text-muted small">我的种植</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选面板 -->
+    <div class="filter-panel mb-4">
+      <div class="row g-3 align-items-center">
+        <div class="col-md-auto">
+          <label class="form-label mb-0 me-2">筛选状态：</label>
+        </div>
+        <div class="col-md-auto">
+          <div class="btn-group" role="group">
+            <input type="checkbox" class="btn-check" id="filter-all" checked>
+            <label class="btn btn-outline-success btn-sm" for="filter-all">全部</label>
+            
+            <input type="checkbox" class="btn-check" id="filter-available">
+            <label class="btn btn-outline-success btn-sm" for="filter-available">
+              <i class="fas fa-seedling me-1"></i>可种植
+            </label>
+            
+            <input type="checkbox" class="btn-check" id="filter-planted">
+            <label class="btn btn-outline-info btn-sm" for="filter-planted">
+              <i class="fas fa-tree me-1"></i>已种植
+            </label>
+            
+            <input type="checkbox" class="btn-check" id="filter-reserved">
+            <label class="btn btn-outline-warning btn-sm" for="filter-reserved">
+              <i class="fas fa-clock me-1"></i>已预订
+            </label>
+          </div>
+        </div>
+        
+        <div class="col-md-auto ms-auto">
+          {% if is_admin %}
+          <button class="btn btn-primary btn-sm me-2" id="btn-admin-mode" onclick="toggleAdminMode()">
+            <i class="fas fa-cog me-1"></i>管理员模式
+          </button>
+          <button class="btn btn-outline-warning btn-sm" id="btn-drag-mode" onclick="toggleDragMode()" style="display: none;">
+            <i class="fas fa-arrows-alt me-1"></i>拖拽调整
+          </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- 地图和我的种植区域 -->
+    <div class="row">
+      <div class="col-lg-9">
+        <!-- 地图容器 -->
+        <div class="map-container">
+      <div class="map-wrapper" id="map-wrapper">
+        <!-- 地图图片 -->
+        {% if campus_map %}
+        <img src="{{ campus_map.image.url }}" alt="校园地图" class="map-image" id="campus-map">
+        {% else %}
+        <div class="map-placeholder d-flex align-items-center justify-content-center" style="height: 500px;">
+          <div class="text-center text-muted">
+            <i class="fas fa-map fa-4x mb-3"></i>
+            <p>暂无校园地图，请联系管理员上传</p>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- 区域标记 -->
+        {% for area in areas %}
+        <div class="map-marker {{ area.status }}" 
+             data-area-id="{{ area.id }}"
+             data-status="{{ area.status }}"
+             data-name="{{ area.name }}"
+             data-price="{{ area.price }}"
+             data-location="{{ area.location }}"
+             style="left: {{ area.pos_x }}%; top: {{ area.pos_y }}%;"
+             onclick="showAreaPopup(event, {{ area.id }})">
+          {% if area.status == 'available' %}
+            <i class="fas fa-plus text-white"></i>
+          {% elif area.status == 'planted' %}
+            <i class="fas fa-leaf text-white"></i>
+          {% elif area.status == 'reserved' %}
+            <i class="fas fa-clock text-white"></i>
+          {% else %}
+            <i class="fas fa-tools text-white"></i>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        <!-- 图例 -->
+        <div class="map-legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background: linear-gradient(135deg, #28a745, #20c997);"></div>
+            <span>可种植区域</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background: linear-gradient(135deg, #17a2b8, #138496);"></div>
+            <span>已种植区域</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background: linear-gradient(135deg, #ffc107, #d39e00);"></div>
+            <span>已预订</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background: linear-gradient(135deg, #dc3545, #c82333);"></div>
+            <span>维护中</span>
+          </div>
+        </div>
+
+        <!-- 缩放控制 -->
+        <div class="zoom-controls">
+          <button class="zoom-btn" onclick="zoomIn()">
+            <i class="fas fa-plus"></i>
+          </button>
+          <button class="zoom-btn" onclick="zoomOut()">
+            <i class="fas fa-minus"></i>
+          </button>
+          <button class="zoom-btn" onclick="resetZoom()">
+            <i class="fas fa-compress-arrows-alt"></i>
+          </button>
+        </div>
+
+        <!-- 加载状态 -->
+        <div class="map-loading" id="map-loading" style="display: none;">
+          <div class="spinner-grow text-success" role="status">
+            <span class="visually-hidden">加载中...</span>
+          </div>
+          <p class="mt-2 text-muted">加载地图数据...</p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 我的种植区域侧边栏 -->
+    <div class="col-lg-3">
+      <div class="card border-0 shadow-sm" style="border-radius: 16px;">
+        <div class="card-header bg-success text-white" style="border-radius: 16px 16px 0 0;">
+          <h6 class="mb-0"><i class="fas fa-seedling me-2"></i>我的种植区域</h6>
+        </div>
+        <div class="card-body p-0" style="max-height: 500px; overflow-y: auto;" id="my-areas-list">
+          <div class="text-center text-muted p-3">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p class="mb-0 mt-2">加载中...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- 区域详情弹窗 -->
+  <div class="modal fade" id="areaModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="area-modal-title">
+            <i class="fas fa-map-marker-alt me-2"></i>区域详情
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="area-modal-body">
+          <!-- 动态内容 -->
+        </div>
+        <div class="modal-footer" id="area-modal-footer">
+          <!-- 动态按钮 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员添加区域模态框 -->
+  <div class="modal fade" id="adminAddModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="fas fa-plus-circle me-2"></i>添加新区域
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="add-area-form">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">区域名称 *</label>
+              <input type="text" class="form-control" id="add-name" required placeholder="如：一号楼前花园">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">位置描述 *</label>
+              <input type="text" class="form-control" id="add-location" required placeholder="如：教学楼东侧">
+            </div>
+            <div class="row">
+              <div class="col-6">
+                <div class="mb-3">
+                  <label class="form-label">X坐标(%) *</label>
+                  <input type="number" class="form-control" id="add-pos-x" required min="0" max="100" step="0.1">
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="mb-3">
+                  <label class="form-label">Y坐标(%) *</label>
+                  <input type="number" class="form-control" id="add-pos-y" required min="0" max="100" step="0.1">
+                </div>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">价格（虚拟币）</label>
+              <input type="number" class="form-control" id="add-price" value="200" min="0">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">区域描述</label>
+              <textarea class="form-control" id="add-description" rows="3" placeholder="描述区域特点、适合种植的植物等"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">状态</label>
+              <select class="form-select" id="add-status">
+                <option value="available">可种植</option>
+                <option value="reserved">已预订</option>
+                <option value="maintenance">维护中</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-primary">添加区域</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 点击地图添加区域（管理员模式） -->
+  <div id="admin-click-hint" style="display: none; position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 20px; z-index: 1000;">
+    <i class="fas fa-crosshairs me-2"></i>点击地图选择位置
+  </div>
+
+  <!-- CSRF Token -->
+  {% csrf_token %}
+
+  <!-- 通知容器 -->
+  <div class="toast-notification" id="toast-container"></div>
+
+  <script>
+    // ==================== 配置 ====================
+    const CONFIG = {
+      API: {
+        areas: "/api/map/areas/",
+        claim: "/api/shop/orders/claim-soil/",
+        profile: "/api/profile/",
+      },
+      STATUS_MAP: {
+        'available': { label: '可种植', class: 'available', icon: 'seedling', color: '#28a745' },
+        'planted': { label: '已种植', class: 'planted', icon: 'leaf', color: '#17a2b8' },
+        'reserved': { label: '已预订', class: 'reserved', icon: 'clock', color: '#ffc107' },
+        'maintenance': { label: '维护中', class: 'maintenance', icon: 'tools', color: '#dc3545' }
+      }
+    };
+
+    // ==================== 状态 ====================
+    let isAdminMode = false;
+    let currentZoom = 1;
+    let mapClickMode = false;
+    let clickPosition = null;
+
+    // ==================== 工具函数 ====================
+    function showNotification(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast mb-2 show toast-notification`;
+      toast.innerHTML = `
+        <div class="toast-header bg-${type} text-white">
+          <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+          <strong class="me-auto">${type === 'success' ? '成功' : '提示'}</strong>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body">${message}</div>
+      `;
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+
+    function getCookie(name) {
+      const matches = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+      return matches ? decodeURIComponent(matches[2]) : "";
+    }
+
+    // ==================== 区域弹窗 ====================
+    function showAreaPopup(event, areaId) {
+      event.stopPropagation();
+      
+      // 获取区域数据
+      const marker = document.querySelector(`.map-marker[data-area-id="${areaId}"]`);
+      const status = marker.dataset.status;
+      const statusInfo = CONFIG.STATUS_MAP[status];
+      
+      // 显示模态框
+      const modal = new bootstrap.Modal(document.getElementById('areaModal'));
+      const modalTitle = document.getElementById('area-modal-title');
+      const modalBody = document.getElementById('area-modal-body');
+      const modalFooter = document.getElementById('area-modal-footer');
+      
+      modalTitle.innerHTML = `
+        <i class="fas fa-map-marker-alt me-2" style="color: ${statusInfo.color}"></i>
+        ${marker.dataset.name}
+      `;
+      
+      let bodyHtml = `
+        <div class="mb-3">
+          <span class="badge" style="background: ${statusInfo.color}">${statusInfo.label}</span>
+        </div>
+        <div class="mb-2">
+          <i class="fas fa-map-marker-alt text-muted me-2"></i>
+          ${marker.dataset.location}
+        </div>
+        <div class="mb-2">
+          <i class="fas fa-coins text-warning me-2"></i>
+          种植价格: ${marker.dataset.price} 虚拟币
+        </div>
+      `;
+      
+      // 如果已种植，显示种植者信息
+      if (status === 'planted') {
+        bodyHtml += `
+          <div class="alert alert-info">
+            <i class="fas fa-user me-2"></i>
+            该区域已有同学种植，让我们一起期待绿意盎然吧！
+          </div>
+        `;
+      }
+      
+      modalBody.innerHTML = bodyHtml;
+      
+      // 根据状态显示不同按钮
+      let footerHtml = '';
+      if (status === 'available') {
+        footerHtml = `
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <button type="button" class="btn btn-success" onclick="purchaseSoilArea(${areaId})">
+            <i class="fas fa-seedling me-1"></i>立即购买
+          </button>
+        `;
+      } else if (status === 'planted') {
+        footerHtml = `
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <button type="button" class="btn btn-info" onclick="viewPlanter(${areaId})">
+            <i class="fas fa-eye me-1"></i>查看详情
+          </button>
+        `;
+      } else if (status === 'reserved') {
+        footerHtml = `
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <div class="text-muted small">该区域已被预订</div>
+        `;
+      } else {
+        footerHtml = `
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <div class="text-muted small">该区域正在维护中</div>
+        `;
+      }
+      
+      // 管理员额外按钮
+      if (isAdminMode) {
+        footerHtml += `
+          <button type="button" class="btn btn-info" onclick="editShape(${areaId})">
+            <i class="fas fa-shapes me-1"></i>形状
+          </button>
+          <button type="button" class="btn btn-warning" onclick="editArea(${areaId})">
+            <i class="fas fa-edit me-1"></i>编辑
+          </button>
+          <button type="button" class="btn btn-danger" onclick="deleteArea(${areaId})">
+            <i class="fas fa-trash me-1"></i>删除
+          </button>
+        `;
+      }
+      
+      modalFooter.innerHTML = footerHtml;
+      modal.show();
+    }
+    
+    // ==================== 购买土壤区域 ====================
+    async function purchaseSoilArea(areaId) {
+      try {
+        // 获取区域信息
+        const marker = document.querySelector(`.map-marker[data-area-id="${areaId}"]`);
+        const price = parseInt(marker.dataset.price);
+        const name = marker.dataset.name;
+        
+        // 确认购买
+        if (!confirm(`确定要购买 ${name} 吗？\n价格：${price} 虚拟币`)) {
+          return;
+        }
+        
+        // 调用购买API
+        const response = await fetch('/api/shop/buy/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+          body: JSON.stringify({ 
+            area_id: areaId,
+            type: 'soil'
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showNotification('购买成功！该区域已属于您', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('areaModal')).hide();
+          
+          // 刷新页面显示最新状态
+          setTimeout(() => location.reload(), 1500);
+        } else {
+          showNotification(data.message || '购买失败，请重试', 'error');
+        }
+      } catch (error) {
+        console.error('购买失败', error);
+        showNotification('网络错误，请稍后重试', 'error');
+      }
+    }
+
+    // ==================== 区域形状编辑 ====================
+    function editShape(areaId) {
+      // 获取当前区域的数据
+      const marker = document.querySelector(`.map-marker[data-area-id="${areaId}"]`);
+      if (!marker) return;
+      
+      const currentSize = parseInt(marker.style.width) || 30;
+      
+      // 调用扩展功能的形状编辑器
+      if (typeof CampusMapExtensions !== 'undefined') {
+        CampusMapExtensions.showShapeEditor(areaId, 'circle', currentSize);
+      } else {
+        // 如果扩展功能未加载，使用简单提示
+        showNotification('形状编辑功能需要扩展模块支持', 'info');
+      }
+      
+      // 关闭详情弹窗
+      bootstrap.Modal.getInstance(document.getElementById('areaModal')).hide();
+    }
+
+    // ==================== 种植区域 ====================
+    async function claimArea(areaId) {
+      try {
+        const response = await fetch(CONFIG.API.claim, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+          body: JSON.stringify({ area_id: areaId })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showNotification('种植申请已提交，请前往商城订单页面支付！', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('areaModal')).hide();
+        } else {
+          showNotification(data.message || '操作失败，请重试', 'error');
+        }
+      } catch (error) {
+        showNotification('网络错误，请稍后重试', 'error');
+      }
+    }
+
+    // ==================== 缩放控制 ====================
+    function zoomIn() {
+      currentZoom = Math.min(currentZoom + 0.2, 2);
+      applyZoom();
+    }
+
+    function zoomOut() {
+      currentZoom = Math.max(currentZoom - 0.2, 0.5);
+      applyZoom();
+    }
+
+    function resetZoom() {
+      currentZoom = 1;
+      applyZoom();
+    }
+
+    function applyZoom() {
+      const mapWrapper = document.getElementById('map-wrapper');
+      mapWrapper.style.transform = `scale(${currentZoom})`;
+      mapWrapper.style.transformOrigin = 'center center';
+    }
+
+    // ==================== 筛选功能 ====================
+    document.querySelectorAll('[id^="filter-"]').forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        const filterId = this.id.replace('filter-', '');
+        
+        // 如果选中"全部"，取消其他选中
+        if (filterId === 'all' && this.checked) {
+          document.querySelectorAll('[id^="filter-"]').forEach(cb => {
+            if (cb.id !== 'filter-all') cb.checked = false;
+          });
+        } else if (this.checked) {
+          document.getElementById('filter-all').checked = false;
+        }
+        
+        applyFilters();
+      });
+    });
+
+    function applyFilters() {
+      const filters = {
+        all: document.getElementById('filter-all')?.checked || false,
+        available: document.getElementById('filter-available')?.checked || false,
+        planted: document.getElementById('filter-planted')?.checked || false,
+        reserved: document.getElementById('filter-reserved')?.checked || false
+      };
+
+      // 如果全部未选中，显示全部
+      const showAll = !filters.available && !filters.planted && !filters.reserved;
+
+      document.querySelectorAll('.map-marker').forEach(marker => {
+        const status = marker.dataset.status;
+        
+        if (showAll || filters[status]) {
+          marker.style.display = 'flex';
+        } else {
+          marker.style.display = 'none';
+        }
+      });
+    }
+
+    // ==================== 搜索功能 ====================
+    document.getElementById('area-search').addEventListener('input', function() {
+      const keyword = this.value.toLowerCase().trim();
+      
+      document.querySelectorAll('.map-marker').forEach(marker => {
+        const name = marker.dataset.name.toLowerCase();
+        const location = marker.dataset.location.toLowerCase();
+        
+        if (!keyword || name.includes(keyword) || location.includes(keyword)) {
+          marker.style.display = 'flex';
+        } else {
+          marker.style.display = 'none';
+        }
+      });
+    });
+
+    // ==================== 管理员模式 ====================
+    let isDragMode = false;
+
+    function toggleAdminMode() {
+      isAdminMode = !isAdminMode;
+      
+      const hint = document.getElementById('admin-click-hint');
+      const mapWrapper = document.getElementById('map-wrapper');
+      const adminBtn = document.getElementById('btn-admin-mode');
+      const dragBtn = document.getElementById('btn-drag-mode');
+      
+      if (isAdminMode) {
+        hint.style.display = 'block';
+        mapWrapper.style.cursor = 'crosshair';
+        adminBtn.innerHTML = '<i class="fas fa-times me-1"></i>退出管理';
+        adminBtn.classList.remove('btn-primary');
+        adminBtn.classList.add('btn-secondary');
+        dragBtn.style.display = 'inline-block';
+        
+        // 点击地图添加区域
+        mapWrapper.addEventListener('click', handleMapClick);
+        
+        // 启用扩展功能的拖拽模式
+        if (typeof CampusMapExtensions !== 'undefined') {
+          CampusMapExtensions.enableDragMode(handlePositionChange);
+        }
+      } else {
+        hint.style.display = 'none';
+        mapWrapper.style.cursor = 'default';
+        adminBtn.innerHTML = '<i class="fas fa-cog me-1"></i>管理员模式';
+        adminBtn.classList.add('btn-primary');
+        adminBtn.classList.remove('btn-secondary');
+        dragBtn.style.display = 'none';
+        
+        mapWrapper.removeEventListener('click', handleMapClick);
+        
+        // 禁用扩展功能的拖拽模式
+        if (typeof CampusMapExtensions !== 'undefined') {
+          CampusMapExtensions.disableDragMode();
+        }
+      }
+    }
+
+    // 拖拽位置变更处理
+    async function handlePositionChange(areaId, x, y) {
+      const response = await fetch('/api/admin/soil/areas/' + areaId + '/update/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ pos_x: x, pos_y: y })
+      });
+      return response.ok;
+    }
+
+    function toggleDragMode() {
+      isDragMode = !isDragMode;
+      const dragBtn = document.getElementById('btn-drag-mode');
+      
+      if (isDragMode) {
+        dragBtn.classList.add('btn-warning');
+        dragBtn.classList.remove('btn-outline-warning');
+        dragBtn.innerHTML = '<i class="fas fa-check me-1"></i>完成调整';
+        if (typeof CampusMapExtensions !== 'undefined') {
+          CampusMapExtensions.enableDragMode(handlePositionChange);
+        }
+      } else {
+        dragBtn.classList.remove('btn-warning');
+        dragBtn.classList.add('btn-outline-warning');
+        dragBtn.innerHTML = '<i class="fas fa-arrows-alt me-1"></i>拖拽调整';
+        if (typeof CampusMapExtensions !== 'undefined') {
+          CampusMapExtensions.disableDragMode();
+        }
+      }
+    }
+
+    function handleMapClick(event) {
+      if (!isAdminMode) return;
+      
+      const rect = event.currentTarget.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width * 100).toFixed(2);
+      const y = ((event.clientY - rect.top) / rect.height * 100).toFixed(2);
+      
+      clickPosition = { x, y };
+      
+      // 预填充坐标
+      document.getElementById('add-pos-x').value = x;
+      document.getElementById('add-pos-y').value = y;
+      
+      // 显示添加模态框
+      const modal = new bootstrap.Modal(document.getElementById('adminAddModal'));
+      modal.show();
+    }
+
+    // ==================== 管理员表单提交 ====================
+    document.getElementById('add-area-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const formData = {
+        name: document.getElementById('add-name').value,
+        location: document.getElementById('add-location').value,
+        pos_x: parseFloat(document.getElementById('add-pos-x').value),
+        pos_y: parseFloat(document.getElementById('add-pos-y').value),
+        price: parseInt(document.getElementById('add-price').value) || 200,
+        description: document.getElementById('add-description').value,
+        status: document.getElementById('add-status').value,
+        area_size: 10, // 默认面积
+        create_product: true // 自动创建商城商品
+      };
+      
+      try {
+        const response = await fetch('/api/map/areas/create/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+          body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showNotification('区域创建成功！已自动生成商城商品', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('adminAddModal')).hide();
+          this.reset();
+          setTimeout(() => location.reload(), 1000);
+        } else {
+          showNotification(data.message || '添加失败', 'error');
+        }
+      } catch (error) {
+        showNotification('网络错误，请稍后重试', 'error');
+      }
+    });
+
+    // ==================== 初始化 ====================
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('🌱 校园地图页面初始化...');
+      
+      // 检查用户是否管理员
+      checkAdminStatus();
+
+      // 初始化扩展功能模块
+      if (typeof CampusMapExtensions !== 'undefined') {
+        CampusMapExtensions.init({
+          enableDrag: true,
+          enableMultiMap: true,
+          enableGeolocation: true,
+          enableShapeEditor: true,
+          enableSearch: true,
+          // 按钮容器
+          buttonContainer: '.map-toolbar',
+          // 搜索容器
+          searchContainer: '.d-flex.justify-content-between',
+          // 切换器容器
+          switcherContainer: '.map-toolbar',
+          // 位置变更回调
+          onPositionChange: async function(areaId, x, y) {
+            const response = await fetch('/api/admin/soil/areas/' + areaId + '/update/', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+              },
+              body: JSON.stringify({ pos_x: x, pos_y: y })
+            });
+            return response.ok;
+          }
+        });
+        console.log('✅ 地图扩展功能已加载');
+      }
+      
+      // 处理从商城跳转过来的情况
+      handleShopRedirect();
+      
+      // 加载用户的种植区域列表
+      loadMyAreasList();
+    });
+    
+    // ==================== 加载我的种植区域列表 ====================
+    function loadMyAreasList() {
+      const container = document.getElementById('my-areas-list');
+      if (!container) return;
+      
+      // 使用 SoilArea API 获取用户已购区域
+      fetch('/api/soil-areas/', {
+        credentials: 'same-origin'
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.success) {
+          throw new Error(data.message || '加载失败');
+        }
+        
+        const allAreas = data.areas || [];
+        const currentUserId = parseInt('{{ request.user.id }}') || '{{ request.user.id }}';
+        
+        // 过滤当前用户购买的区域
+        const myAreas = allAreas.filter(area => {
+          return area.planted_by && (area.planted_by === currentUserId || area.planted_by === '{{ request.user.id }}');
+        });
+        
+        if (myAreas.length === 0) {
+          container.innerHTML = `
+            <div class="text-center text-muted p-4">
+              <i class="fas fa-seedling fa-2x mb-2"></i>
+              <p class="mb-0">您还没有种植区域</p>
+              <small>去商城购买土壤吧</small>
+            </div>
+          `;
+          return;
+        }
+        
+        container.innerHTML = myAreas.map(area => `
+          <div class="border-bottom p-2">
+            <div class="d-flex justify-content-between align-items-start">
+              <div class="flex-grow-1">
+                <strong>${area.name}</strong>
+                <div class="small text-muted">${area.location || ''}</div>
+                <div class="small text-muted">面积: ${area.area_size || 0}㎡</div>
+              </div>
+              <div class="text-end">
+                <span class="badge bg-${area.status === 'available' ? 'success' : 'info'}">${area.status === 'available' ? '待种植' : '已种植'}</span>
+              </div>
+            </div>
+            <div class="mt-2">
+              <button class="btn btn-sm btn-outline-primary w-100" onclick="editSoilStory(${area.id})">
+                <i class="fas fa-edit me-1"></i>编辑故事
+              </button>
+            </div>
+          </div>
+        `).join('');
+      })
+      .catch(err => {
+        console.error('加载我的种植区域失败:', err);
+        container.innerHTML = `
+          <div class="text-center text-muted p-4">
+            <i class="fas fa-exclamation-triangle text-warning"></i>
+            <p class="mb-0">加载失败</p>
+          </div>
+        `;
+      });
+    }
+    
+    // 编辑土壤故事
+    function editSoilStory(areaId) {
+      window.location.href = '/green-shop/story/' + areaId + '/edit/';
+    }
+    
+    // ==================== 处理商城跳转 ====================
+    function handleShopRedirect() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const orderId = urlParams.get('order_id');
+      
+      if (orderId) {
+        // 显示提示信息
+        showNotification('请在地图上选择您要种植的区域', 'info');
+        
+        // 高亮所有可用区域
+        document.querySelectorAll('.map-marker.available').forEach(marker => {
+          marker.style.animation = 'pulse-green 1.5s infinite';
+        });
+      }
+    }
+
+    async function checkAdminStatus() {
+      try {
+        const response = await fetch(CONFIG.API.profile);
+        const data = await response.json();
+        isAdminMode = data.role === 'admin';
+        
+        if (isAdminMode) {
+          console.log('管理员模式已启用');
+        }
+      } catch (error) {
+        console.log('获取用户状态失败，使用普通模式');
+      }
+    }
+  </script>
+</body>
+</html>

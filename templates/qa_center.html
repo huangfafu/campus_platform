@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="X-Frame-Options" content="DENY">
+  <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+  {% csrf_token %}
   <title>问答/兼职 - 校园小窝</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
@@ -31,6 +35,85 @@
     .answer-item:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important; border-color: #bbdefb !important; }
     .answer-item .btn { transition: all 0.2s ease; }
     .answer-item .btn:hover { transform: scale(1.05); }
+
+    /* 移动端适配 */
+    @media (max-width: 768px) {
+      .container { padding: 0 10px; }
+      .card-body { padding: 12px; }
+      .btn-group { flex-wrap: wrap; }
+      .btn-group .btn { margin-bottom: 2px; }
+      .d-flex.align-items-center { flex-wrap: wrap; }
+      .text-muted.small { font-size: 11px; }
+      .badge { font-size: 10px; }
+      .modal-dialog { margin: 10px; }
+      .modal-body { padding: 15px; }
+    }
+
+    @media (max-width: 576px) {
+      .col-lg-8, .col-lg-4 { padding: 0 5px; }
+      .btn-sm { padding: 4px 8px; font-size: 12px; }
+      .card-title { font-size: 16px; }
+      h5 { font-size: 18px; }
+      h6 { font-size: 16px; }
+    }
+
+    /* 表单验证样式 */
+    .form-control.is-invalid {
+      border-color: #dc3545;
+      box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+    }
+
+    .invalid-feedback {
+      display: block;
+      color: #dc3545;
+      font-size: 14px;
+      margin-top: 5px;
+    }
+
+    /* 加载状态样式 */
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #0d6efd;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* 错误提示增强 */
+    .alert-fixed {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1050;
+      min-width: 300px;
+      max-width: 400px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    /* 按钮禁用状态 */
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -64,8 +147,26 @@
           <div class="card-body">
             <h5 class="mb-3" id="post-title"><i class="fa-solid fa-circle-question me-2"></i>我要提问</h5>
 
-            <input id="post-title-input" class="form-control mb-2" placeholder="一句话描述你的问题或需求">
-            <textarea id="post-content" class="form-control mb-2" rows="3" placeholder="补充详细信息"></textarea>
+            <div class="mb-3">
+              <input id="post-title-input" class="form-control" placeholder="一句话描述你的问题或需求">
+              <div class="invalid-feedback" id="title-error"></div>
+            </div>
+            <div class="mb-3">
+              <textarea id="post-content" class="form-control" rows="3" placeholder="补充详细信息"></textarea>
+              <div class="invalid-feedback" id="content-error"></div>
+            </div>
+
+            <!-- 问答悬赏设置 -->
+            <div id="qa-reward-settings" class="mb-3">
+              <label class="form-label small">悬赏虚拟币（可选，被采纳答案者将获得）</label>
+              <div class="input-group input-group-sm" style="max-width: 200px;">
+                <span class="input-group-text"><i class="fas fa-coins"></i></span>
+                <input type="number" id="qa-reward-coins" class="form-control" placeholder="输入悬赏虚拟币数量" min="0" max="100" value="0" step="1">
+                <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('qa-reward-coins').value = '3'">设为3</button>
+              </div>
+              <div class="form-text small">设置悬赏后，采纳答案时将从此扣除并奖励给回答者</div>
+              <div class="invalid-feedback" id="qa-reward-error"></div>
+            </div>
 
             <!-- 兼职任务额外设置 -->
             <div id="job-settings" style="display: none;">
@@ -81,22 +182,39 @@
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small">完成时限</label>
-                  <select id="deadline-hours" class="form-select form-select-sm">
-                    <option value="2">2小时</option>
-                    <option value="6" selected>6小时</option>
-                    <option value="12">12小时</option>
-                    <option value="24">24小时</option>
-                    <option value="48">48小时</option>
+                  <div class="row g-1">
+                    <div class="col-6">
+                      <select id="deadline-value" class="form-select form-select-sm">
+                        <option value="15">15</option>
+                        <option value="30" selected>30</option>
+                        <option value="45">45</option>
+                        <option value="60">60</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="6">6</option>
+                        <option value="12">12</option>
+                        <option value="24">24</option>
+                        <option value="48">48</option>
                   </select>
+                    </div>
+                    <div class="col-6">
+                      <select id="deadline-unit" class="form-select form-select-sm">
+                        <option value="minutes">分钟</option>
+                        <option value="hours" selected>小时</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="mb-3">
                 <label class="form-label small">悬赏金额 (每人)</label>
                 <input type="number" id="reward-amount" class="form-control form-control-sm" placeholder="输入悬赏人民币金额" min="1" max="500" value="10" step="0.5">
+                <div class="invalid-feedback" id="reward-error"></div>
               </div>
               <div class="mb-3">
                 <label class="form-label small">联系方式</label>
                 <textarea id="contact-info" class="form-control form-control-sm" rows="2" placeholder="请输入您的联系方式（手机号、微信号等），接单者完成任务后会通过此联系方式与您取得联系" maxlength="200"></textarea>
+                <div class="invalid-feedback" id="contact-error"></div>
                 <div class="form-text small">此联系方式仅对接单者可见，不会公开显示</div>
               </div>
             </div>
@@ -143,7 +261,7 @@
         </div>
         <div class="card">
           <div class="card-body">
-            <h6 class="mb-2">解答榜</h6>
+            <h6 class="mb-2" id="rank-title">解答榜</h6>
             <ul class="list-group list-group-flush" id="answer-rank"></ul>
           </div>
         </div>
@@ -164,8 +282,11 @@
           <div id="answers-list"></div>
           <div id="answer-form" class="mt-4" style="display: none;">
             <h6>我的回答</h6>
-            <textarea id="answer-content" class="form-control mb-2" rows="4" placeholder="写下你的答案..."></textarea>
-            <button id="submit-answer" class="btn btn-primary btn-sm">提交答案</button>
+            <div class="mb-3">
+              <textarea id="answer-content" class="form-control" rows="4" placeholder="写下你的答案..."></textarea>
+              <div class="invalid-feedback" id="answer-error"></div>
+            </div>
+            <button id="submit-answer" class="btn btn-primary btn-sm" disabled>提交答案</button>
           </div>
         </div>
       </div>
@@ -191,180 +312,1055 @@
   <script>
     console.log('🔄 问答页面JavaScript开始加载...');
 
-    // 问答/兼职页面JavaScript
-    const api = {
+    // ============ 配置和常量 ============
+    const CONFIG = {
+      API: {
       list: "/api/qa/posts/",
       create: "/api/qa/posts/create/",
       tags: "/api/qa/tags/hot/",
-      rank: "/api/qa/answerer/rank/",
+      answerer_rank: "/api/qa/answerer/rank/",
+      task_publisher_rank: "/api/qa/task/publisher/rank/",
       profile: "/api/profile/"
+      },
+      COIN_COST: {
+        qa: 5,
+        job: 3
+      },
+      VALIDATION: {
+        TITLE_MAX_LENGTH: 100,
+        CONTENT_MAX_LENGTH: 2000,
+        CONTACT_MAX_LENGTH: 200,
+        REWARD_MIN: 1,
+        REWARD_MAX: 500,
+        TASK_LIMIT_MIN: 1,
+        TASK_LIMIT_MAX: 10,
+        DEADLINE_MIN_HOURS: 2,
+        DEADLINE_MAX_HOURS: 48
+      }
     };
 
-    let currentSection = "qa";
-    let currentOrder = "latest";
-    let acceptedTasks = new Set(); // 存储用户已接单的任务ID
-    let currentUser = null; // 存储当前用户信息
+    // ============ 状态管理 ============
+    const State = {
+      currentSection: (function() {
+        // 从 URL 参数读取当前版块
+        const params = new URLSearchParams(window.location.search);
+        const section = params.get('section');
+        return (section === 'qa' || section === 'job') ? section : 'qa';
+      })(),
+      currentOrder: (function() {
+        // 从 URL 参数读取当前排序
+        const params = new URLSearchParams(window.location.search);
+        const order = params.get('order');
+        const validOrders = ['latest', 'reward', 'unanswered', 'my_tasks', 'my_posts', 'my_answers'];
+        return validOrders.includes(order) ? order : 'latest';
+      })(),
+      acceptedTasks: new Set(),
+      currentUser: null,
+      currentUserId: null,
+      userInfoLoaded: false,
+      sensitiveWords: [], // 敏感词列表
 
-    // 判断是否为演示数据
-    function isDemoData(post) {
-      // 更健壮的判断逻辑：检查是否有演示数据的特征
+      updateSection(section) {
+        this.currentSection = section;
+        this.resetOrderIfInvalid();
+      },
+
+      updateOrder(order) {
+        this.currentOrder = order;
+      },
+
+      resetOrderIfInvalid() {
+        const invalidOrders = {
+          qa: ['my_tasks'],
+          job: ['my_answers']
+        };
+        if (invalidOrders[this.currentSection]?.includes(this.currentOrder)) {
+          this.currentOrder = 'latest';
+        }
+      },
+
+      addAcceptedTask(taskId) {
+        this.acceptedTasks.add(taskId);
+      },
+
+      clearAcceptedTasks() {
+        this.acceptedTasks.clear();
+      }
+    };
+
+    // ============ 工具函数 ============
+    const Utils = {
+      isDemoData(post) {
       return post.id >= 1000 ||
              post.title?.includes('测试') ||
              post.author === '测试用户' ||
              post.type === 'demo';
-    }
+      },
 
+      escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      },
 
+      formatTime(timeString) {
+        if (!timeString) return '未知时间';
+        try {
+          const date = new Date(timeString);
+          return date.toLocaleString('zh-CN');
+        } catch {
+          return timeString;
+        }
+      }
+    };
 
-
-    // 页面加载时获取当前用户信息
-    function showPost(show){
+    // ============ UI 管理器 ============
+    const UIManager = {
+      showPost(show) {
       const postBox = document.getElementById("post-box");
       const toggleBtn = document.getElementById("toggle-post");
+        if (!postBox || !toggleBtn) return;
+
       postBox.style.display = show ? "block" : "none";
-      toggleBtn.textContent = show ? (currentSection === 'job' ? "收起发布" : "收起提问") : (currentSection === 'job' ? "发布任务" : "发布内容");
-      if(show) postBox.scrollIntoView({behavior:"smooth", block:"start"});
-    }
+        toggleBtn.textContent = show ?
+          (State.currentSection === 'job' ? "收起发布" : "收起提问") :
+          (State.currentSection === 'job' ? "发布任务" : "发布内容");
 
-    // 错误提示函数
-    function showError(message) {
-      // 创建或更新错误提示元素
-      let errorDiv = document.getElementById('global-error-message');
-      if (!errorDiv) {
-        errorDiv = document.createElement('div');
-        errorDiv.id = 'global-error-message';
-        errorDiv.className = 'alert alert-danger alert-dismissible fade show position-fixed';
-        errorDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-        errorDiv.innerHTML = '<button type="button" class="btn-close" data-bs-dismiss="alert"></button><strong>错误：</strong><span id="error-text"></span>';
-        document.body.appendChild(errorDiv);
+        if (show) {
+          postBox.scrollIntoView({behavior: "smooth", block: "start"});
+    }
+      },
+
+      showNotification(message, type = 'success') {
+        const id = `global-${type}-message`;
+        let notificationDiv = document.getElementById(id);
+
+        if (!notificationDiv) {
+          notificationDiv = document.createElement('div');
+          notificationDiv.id = id;
+          notificationDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+          notificationDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px; max-width: 400px;';
+          notificationDiv.innerHTML = `
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <strong>${type === 'success' ? '成功：' : '错误：'}</strong>
+            <span id="${type}-text"></span>
+          `;
+          document.body.appendChild(notificationDiv);
       }
-      document.getElementById('error-text').textContent = message;
-      errorDiv.style.display = 'block';
 
-      // 3秒后自动隐藏
+        document.getElementById(`${type}-text`).textContent = message;
+        notificationDiv.style.display = 'block';
+
       setTimeout(() => {
-        if (errorDiv) errorDiv.style.display = 'none';
+          if (notificationDiv && notificationDiv.parentNode) {
+            notificationDiv.style.display = 'none';
+          }
       }, 3000);
+      },
+
+      showLoading(elementId, show = true) {
+        const element = document.getElementById(elementId);
+        if (!element) return;
+
+        if (show) {
+          element.innerHTML = `
+            <div class="text-center py-4">
+              <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+              </div>
+              <div class="mt-2 text-muted">加载中...</div>
+            </div>
+          `;
+        }
+      },
+
+      updateFilterButtons() {
+        document.querySelectorAll('[data-order]').forEach(btn => {
+          btn.classList.remove('filter-btn-active');
+        });
+
+        const activeBtn = document.querySelector(`[data-order="${State.currentOrder}"]`);
+        if (activeBtn) {
+          activeBtn.classList.add('filter-btn-active');
+        }
+      },
+
+      updateSectionUI() {
+        const title = document.getElementById('section-title');
+        const postTitle = document.getElementById('post-title');
+        const toggleBtn = document.getElementById('toggle-post');
+        const jobSettings = document.getElementById('job-settings');
+        const tagSection = document.getElementById('tag-section');
+        const costAmount = document.getElementById('cost-amount');
+        const rankTitle = document.getElementById('rank-title');
+
+        // 控制按钮显示
+        const myAnswersBtn = document.querySelector('.qa-only[data-order="my_answers"]');
+        const myTasksBtn = document.querySelector('.job-only[data-order="my_tasks"]');
+        const myPostsBtn = document.querySelector('.job-only[data-order="my_posts"]');
+
+        if (State.currentSection === 'job') {
+          title.innerHTML = '<i class="fas fa-running me-2"></i>兼职/跑腿';
+          postTitle.innerHTML = '<i class="fas fa-hand-paper me-2"></i>发布任务';
+          toggleBtn.textContent = '发布任务';
+          jobSettings.style.display = 'block';
+          tagSection.innerHTML = '<span class="badge bg-light text-success me-1">#兼职</span><span class="badge bg-light text-success me-1">#跑腿</span>';
+          costAmount.textContent = CONFIG.COIN_COST.job;
+
+          if (rankTitle) rankTitle.textContent = '任务达人榜';
+          if (myAnswersBtn) myAnswersBtn.style.display = 'none';
+          if (myTasksBtn) myTasksBtn.style.display = 'inline-block';
+          if (myPostsBtn) myPostsBtn.style.display = 'inline-block';
+          if (document.getElementById('qa-reward-settings')) {
+            document.getElementById('qa-reward-settings').style.display = 'none';
+          }
+        } else {
+          title.innerHTML = '<i class="fa-solid fa-comments me-2"></i>问答区';
+          postTitle.innerHTML = '<i class="fa-solid fa-circle-question me-2"></i>我要提问';
+          toggleBtn.textContent = '发布内容';
+          jobSettings.style.display = 'none';
+          tagSection.innerHTML = '<span class="badge bg-light text-muted me-1">#课程</span><span class="badge bg-light text-muted me-1">#生活</span>';
+          costAmount.textContent = CONFIG.COIN_COST.qa;
+
+          if (rankTitle) rankTitle.textContent = '解答榜';
+          if (myAnswersBtn) myAnswersBtn.style.display = 'inline-block';
+          if (myTasksBtn) myTasksBtn.style.display = 'none';
+          if (myPostsBtn) myPostsBtn.style.display = 'none';
+          if (document.getElementById('qa-reward-settings')) {
+            document.getElementById('qa-reward-settings').style.display = 'block';
+          }
+        }
+
+        this.updateFilterButtons();
     }
+    };
 
-    // 成功提示函数
-    function showSuccess(message) {
-      let successDiv = document.getElementById('global-success-message');
-      if (!successDiv) {
-        successDiv = document.createElement('div');
-        successDiv.id = 'global-success-message';
-        successDiv.className = 'alert alert-success alert-dismissible fade show position-fixed';
-        successDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-        successDiv.innerHTML = '<button type="button" class="btn-close" data-bs-dismiss="alert"></button><strong>成功：</strong><span id="success-text"></span>';
-        document.body.appendChild(successDiv);
-      }
-      document.getElementById('success-text').textContent = message;
-      successDiv.style.display = 'block';
-
-      // 3秒后自动隐藏
-      setTimeout(() => {
-        if (successDiv) successDiv.style.display = 'none';
-      }, 3000);
-    }
-
-    // 输入验证函数
-    function validatePostInput(title, content, section, jobData = null) {
-      // 基础验证
+    // ============ 验证器 ============
+    const Validator = {
+      validatePostInput(title, content, section, jobData = null) {
       if (!title || title.trim().length === 0) {
         return "请填写标题";
       }
-      if (title.length > 100) {
-        return "标题长度不能超过100字符";
+        if (title.length > CONFIG.VALIDATION.TITLE_MAX_LENGTH) {
+          return `标题长度不能超过${CONFIG.VALIDATION.TITLE_MAX_LENGTH}字符`;
       }
       if (!content || content.trim().length === 0) {
         return "请填写内容";
       }
-      if (content.length > 2000) {
-        return "内容长度不能超过2000字符";
+        if (content.length > CONFIG.VALIDATION.CONTENT_MAX_LENGTH) {
+          return `内容长度不能超过${CONFIG.VALIDATION.CONTENT_MAX_LENGTH}字符`;
       }
 
-      // 敏感词检查（简单实现）
-      const sensitiveWords = ['测试敏感词']; // 这里应该从API获取
-      for (const word of sensitiveWords) {
-        if (title.includes(word) || content.includes(word)) {
-          return "内容包含不当词汇，请修改后重新发布";
+        // 使用从后端加载的敏感词列表进行验证
+        const sensitiveWords = State.sensitiveWords || [];
+        const combinedText = (title + content).toLowerCase();
+        for (const word of sensitiveWords) {
+          if (combinedText.includes(word.toLowerCase())) {
+            return "内容包含不当词汇，请修改后重新发布";
         }
       }
 
-      // 兼职特定验证
-      if (section === 'job' && jobData) {
-        if (!jobData.rewardAmount || jobData.rewardAmount < 1) {
-          return "请设置有效的悬赏金额（至少1元）";
+        if (section === 'job' && jobData) {
+          return this.validateJobData(jobData);
         }
-        if (jobData.rewardAmount > 500) {
-          return "悬赏金额不能超过500元";
+
+        // 如果是问答区，检查悬赏虚拟币设置
+        if (section === 'qa') {
+          const qaRewardCoins = parseInt(document.getElementById('qa-reward-coins').value) || 0;
+          if (qaRewardCoins < 0 || qaRewardCoins > 100) {
+            return "悬赏虚拟币数量必须在0-100之间";
+          }
         }
-        if (!jobData.contactInfo || jobData.contactInfo.trim().length === 0) {
+
+        return null;
+      },
+
+      validateJobData(jobData) {
+        const { rewardAmount, contactInfo, taskLimit, deadlineHours } = jobData;
+
+        if (!rewardAmount || rewardAmount < CONFIG.VALIDATION.REWARD_MIN) {
+          return `请设置有效的悬赏金额（至少${CONFIG.VALIDATION.REWARD_MIN}元）`;
+        }
+        if (rewardAmount > CONFIG.VALIDATION.REWARD_MAX) {
+          return `悬赏金额不能超过${CONFIG.VALIDATION.REWARD_MAX}元`;
+        }
+        if (!contactInfo || contactInfo.trim().length === 0) {
           return "请填写联系方式，方便接单者与您联系";
         }
-        if (jobData.contactInfo.length > 200) {
-          return "联系方式长度不能超过200字符";
+        if (contactInfo.length > CONFIG.VALIDATION.CONTACT_MAX_LENGTH) {
+          return `联系方式长度不能超过${CONFIG.VALIDATION.CONTACT_MAX_LENGTH}字符`;
         }
-        if (jobData.taskLimit < 1 || jobData.taskLimit > 10) {
-          return "任务数量限制必须在1-10之间";
+        if (taskLimit < CONFIG.VALIDATION.TASK_LIMIT_MIN || taskLimit > CONFIG.VALIDATION.TASK_LIMIT_MAX) {
+          return `任务数量限制必须在${CONFIG.VALIDATION.TASK_LIMIT_MIN}-${CONFIG.VALIDATION.TASK_LIMIT_MAX}之间`;
         }
-        if (jobData.deadlineHours < 2 || jobData.deadlineHours > 48) {
-          return "完成时限必须在2-48小时之间";
-        }
+        if (deadlineHours < CONFIG.VALIDATION.DEADLINE_MIN_HOURS || deadlineHours > CONFIG.VALIDATION.DEADLINE_MAX_HOURS) {
+          return `完成时限必须在${CONFIG.VALIDATION.DEADLINE_MIN_HOURS}-${CONFIG.VALIDATION.DEADLINE_MAX_HOURS}小时之间`;
       }
 
-      return null; // 验证通过
+        return null;
+      },
+
+      validateAnswer(content) {
+        if (!content || content.trim().length === 0) {
+          return "请输入答案内容";
+        }
+        if (content.length > CONFIG.VALIDATION.CONTENT_MAX_LENGTH) {
+          return `答案内容不能超过${CONFIG.VALIDATION.CONTENT_MAX_LENGTH}字符`;
+        }
+        return null;
+      }
+    };
+
+    // ============ 表单验证器 ============
+    const FormValidator = {
+      clearValidation() {
+        document.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        document.querySelectorAll('.invalid-feedback').forEach(el => el.style.display = 'none');
+      },
+
+      showValidationErrors(title, content, jobData = null) {
+        if (!title || title.length > CONFIG.VALIDATION.TITLE_MAX_LENGTH) {
+          this.showFieldError('post-title-input', 'title-error', '标题不能为空且长度不能超过100字符');
+        }
+
+        if (!content || content.length > CONFIG.VALIDATION.CONTENT_MAX_LENGTH) {
+          this.showFieldError('post-content', 'content-error', '内容不能为空且长度不能超过2000字符');
+        }
+
+        if (jobData) {
+          if (!jobData.rewardAmount || jobData.rewardAmount < CONFIG.VALIDATION.REWARD_MIN || jobData.rewardAmount > CONFIG.VALIDATION.REWARD_MAX) {
+            this.showFieldError('reward-amount', 'reward-error', `悬赏金额必须在${CONFIG.VALIDATION.REWARD_MIN}-${CONFIG.VALIDATION.REWARD_MAX}元之间`);
+          }
+
+          if (!jobData.contactInfo || jobData.contactInfo.length > CONFIG.VALIDATION.CONTACT_MAX_LENGTH) {
+            this.showFieldError('contact-info', 'contact-error', `联系方式不能为空且长度不能超过${CONFIG.VALIDATION.CONTACT_MAX_LENGTH}字符`);
+          }
+        }
+      },
+
+      showFieldError(inputId, errorId, message) {
+        const inputEl = document.getElementById(inputId);
+        const errorEl = document.getElementById(errorId);
+
+        if (inputEl) inputEl.classList.add('is-invalid');
+        if (errorEl) {
+          errorEl.textContent = message;
+          errorEl.style.display = 'block';
+        }
+      }
+    };
+
+    // ============ CSRF Token 工具 ============
+    function getCSRFToken() {
+      // 尝试从多个可能的来源获取CSRF token
+      // 1. Django模板生成的隐藏input
+      const hiddenInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      if (hiddenInput) {
+        return hiddenInput.value;
+      }
+      // 2. meta标签（如果有的话）
+      const metaTag = document.querySelector('meta[name="csrf-token"]');
+      if (metaTag) {
+        return metaTag.getAttribute('content');
+      }
+      // 3. 从Cookie中获取
+      const cookieMatch = document.cookie.match(/csrftoken=([^;]+)/);
+      if (cookieMatch) {
+        return cookieMatch[1];
+      }
+      return '';
     }
 
-    // 接单功能
-    async function acceptTask(taskId) {
-      if (!confirm('确定要接此任务吗？')) return;
-      try {
-        const res = await fetch('/api/qa/tasks/accept/', {
+    // ============ API 管理器 ============
+    const APIManager = {
+      async safeFetch(url, description, options = {}) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+          const response = await fetch(url, {
+            ...options,
+            credentials: 'same-origin',  // 确保发送cookies
+            signal: controller.signal,
+            cache: 'no-store'  // 禁用浏览器缓存
+          });
+          clearTimeout(timeoutId);
+
+          console.log(`${description} API response:`, response.status);
+          if (!response.ok) {
+            throw new Error(`${description} API failed: ${response.status} ${response.statusText}`);
+          }
+          return await response.json();
+      } catch (e) {
+          if (e.name === 'AbortError') {
+            throw new Error(`${description} 请求超时`);
+          }
+          console.error(`${description} API error:`, e);
+          throw e;
+        }
+      },
+
+      async getPosts(section, order) {
+        let apiUrl;
+        if (order === 'my_posts') {
+          apiUrl = '/api/qa/my/posts/';
+        } else if (order === 'my_tasks') {
+          apiUrl = '/api/qa/my/tasks/';
+        } else {
+          apiUrl = CONFIG.API.list + `?section=${section}&order=${order}&_t=${Date.now()}`;
+        }
+        const data = await this.safeFetch(apiUrl, 'Posts');
+        console.log('getPosts received data:', JSON.stringify(data).substring(0, 500));
+        // 统一处理返回格式：如果是 my_tasks，返回 tasks 数组；如果是 my_posts 或普通列表，直接返回数组
+        if (order === 'my_tasks' && data && data.tasks) {
+          console.log('my_tasks: returning', data.tasks.length, 'tasks');
+          return data.tasks;
+        }
+        const result = Array.isArray(data) ? data : [];
+        console.log('getPosts returning', result.length, 'items');
+        return result;
+      },
+
+      async getTags(section) {
+        return this.safeFetch(CONFIG.API.tags + `?section=${section}`, 'Tags');
+      },
+
+      async getRank(section) {
+        const rankApi = section === 'job' ? CONFIG.API.task_publisher_rank : CONFIG.API.answerer_rank;
+        return this.safeFetch(rankApi, 'Rank');
+      },
+
+      async getCurrentUser() {
+        try {
+          const data = await this.safeFetch(CONFIG.API.profile, 'Profile');
+          State.currentUser = data;
+          State.currentUserId = data.id;
+          State.userInfoLoaded = true;
+          console.log('用户信息加载完成:', data.username);
+          return data;
+        } catch (e) {
+          console.warn('获取用户信息失败:', e);
+          State.userInfoLoaded = true;
+          return null;
+        }
+      },
+
+      async createPost(postData) {
+        const csrfToken = getCSRFToken();
+        const response = await fetch(CONFIG.API.create, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+          },
+          body: JSON.stringify(postData)
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(errorText);
+        }
+
+        return response.json();
+      },
+
+      async acceptTask(taskId, contactInfo) {
+        const csrfToken = getCSRFToken();
+        const response = await fetch('/api/qa/tasks/accept/', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({
+            task_id: taskId,
+            assignee_contact: contactInfo
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          // 根据错误代码提供更友好的提示
+          if (data.code === 'max_concurrent_reached') {
+            throw new Error(`${data.message}\n\n当前进行中: ${data.current_count}个 | 上限: ${data.max_count}个`);
+          }
+          throw new Error(data.message || '接单失败');
+        }
+
+        return data;
+      },
+
+      async completeTask(taskId) {
+        const csrfToken = getCSRFToken();
+        const response = await fetch('/api/qa/tasks/complete/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
           body: JSON.stringify({task_id: taskId})
         });
-        if (!res.ok) throw new Error(await res.text());
-        showSuccess('接单成功！');
-        loadAll();
-      } catch (e) {
-        showError('接单失败：' + e.message);
-      }
-    }
 
-    const renderPosts = (list=[])=>{
-      const box=document.getElementById("q-list");
-      const sectionName = currentSection === "qa" ? "问题" : currentOrder === "my_posts" ? "发布" : "任务";
-      document.getElementById("post-count").textContent=`共 ${list.length} 个${sectionName}`;
-      if(!list.length){
-        box.innerHTML=`<div class="text-muted small">暂无${sectionName}</div>`;
-        return;
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || '完成失败');
+        }
+
+        return response.json();
       }
+    };
+
+    // ============ 业务逻辑管理器 ============
+    const BusinessLogic = {
+      async acceptTask(taskId) {
+        try {
+          if (!State.userInfoLoaded) {
+            await APIManager.getCurrentUser();
+          }
+
+          let defaultContact = State.currentUser?.default_contact || '';
+          const contactInfo = prompt('请填写您的联系方式（方便发布者与您联系）：', defaultContact);
+          if (contactInfo === null) return;
+
+          const trimmedContact = contactInfo.trim();
+          if (!trimmedContact) {
+            UIManager.showNotification('请填写联系方式', 'error');
+            return;
+          }
+
+          const data = await APIManager.acceptTask(taskId, trimmedContact);
+          const publisherContact = data.contact_info;
+
+          if (publisherContact && publisherContact.trim()) {
+            UIManager.showNotification(`接单成功！发布者联系方式：${publisherContact}`, 'success');
+          } else {
+            UIManager.showNotification('接单成功！请等待发布者联系您。', 'success');
+          }
+
+          // 刷新通知小红点
+          if (typeof window.updateNotifications === 'function') {
+            window.updateNotifications();
+          }
+
+          // 接单成功后，等待500ms让数据库事务完全提交，然后跳转到"我的接单"
+          setTimeout(() => {
+            window.location.href = `/qa/?section=job&order=my_tasks&_r=${Date.now()}`;
+          }, 500);
+        } catch (e) {
+          UIManager.showNotification('接单失败：' + e.message, 'error');
+        }
+      },
+
+      async cancelTask(taskId) {
+      if (!confirm('确定要取消这个任务吗？取消后任务将被删除。')) return;
+      try {
+          const response = await fetch(`/api/qa/tasks/${taskId}/delete/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'}
+        });
+          if (!response.ok) throw new Error(await response.text());
+
+          UIManager.showNotification('任务已取消！', 'success');
+          await DataLoader.loadAll();
+      } catch (e) {
+          UIManager.showNotification('取消任务失败：' + e.message, 'error');
+      }
+      },
+
+      async abandonTask(assignmentId) {
+        if (!confirm('确定要放弃这个任务吗？超时任务放弃将扣除一半悬赏虚拟币。')) return;
+        try {
+          const csrfToken = getCSRFToken();
+          const response = await fetch('/api/qa/tasks/abandon/', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({assignment_id: assignmentId})
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            // 如果是已取消的任务，给出友好提示
+            if (data.message && data.message.includes('已取消')) {
+              UIManager.showNotification('该任务已被取消，无法放弃', 'warning');
+            } else {
+              UIManager.showNotification('放弃失败：' + (data.message || '未知错误'), 'error');
+            }
+            // 失败时刷新当前视图
+            DataLoader.loadAll();
+            return;
+          }
+
+          // 根据结果显示不同的提示
+          if (data.penalty_skipped) {
+            UIManager.showNotification(`已放弃任务（虚拟币余额不足，本次未扣除罚款）`, 'warning');
+          } else if (data.penalty > 0) {
+            UIManager.showNotification(`已放弃任务，扣除${data.penalty}虚拟币作为超时罚款`, 'warning');
+          } else {
+            UIManager.showNotification('已放弃任务，任务已重新上架', 'success');
+          }
+
+          // 刷新当前视图，不跳转页面
+          DataLoader.loadAll();
+        } catch (e) {
+          UIManager.showNotification('放弃任务失败：' + e.message, 'error');
+          DataLoader.loadAll();
+        }
+      },
+
+      async republishTask(taskId) {
+      if (!confirm('确定要重新发布这个任务吗？任务将重新出现在兼职列表中。')) return;
+      try {
+          const response = await fetch(`/api/qa/tasks/${taskId}/republish/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'}
+        });
+          if (!response.ok) throw new Error(await response.text());
+
+          UIManager.showNotification('任务已重新发布！', 'success');
+          await DataLoader.loadAll();
+      } catch (e) {
+          UIManager.showNotification('重新发布失败：' + e.message, 'error');
+      }
+      },
+
+      async completeTask(taskId) {
+        if (!confirm('确认任务已完成吗？')) return;
+
+        try {
+          const result = await APIManager.completeTask(taskId);
+
+          if (result.reward) {
+            UIManager.showNotification(`任务完成！获得${result.reward}虚拟币奖励`, 'success');
+          } else {
+            UIManager.showNotification(result.message || '任务完成！', 'success');
+          }
+
+          // 强制刷新页面以更新UI（使用时间戳避免缓存）
+          setTimeout(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('_r', Date.now());
+            window.location.href = url.toString();
+          }, 500);
+        } catch (e) {
+          if (e.message.includes('该任务已被回收')) {
+            UIManager.showNotification('该任务已被回收', 'error');
+          } else {
+            UIManager.showNotification('完成失败：' + e.message, 'error');
+          }
+          // 强制刷新页面
+          window.location.reload();
+        }
+      },
+
+      async manageTask(taskId) {
+        if (taskId >= 1000) {
+          DemoActions.manageTask(taskId);
+          return;
+        }
+
+        try {
+          const response = await fetch(`/api/qa/tasks/${taskId}/assignments/`);
+          if (!response.ok) throw new Error(await response.text());
+
+          const data = await response.json();
+
+          document.getElementById('task-info').innerHTML = `
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <h6>${data.task.title}</h6>
+                <p class="text-muted small">已接单：${data.task.accepted_count}/${data.task.task_limit}</p>
+                <p class="text-muted small">悬赏：${data.task.reward}元 | 时限：${data.task.deadline_hours}小时</p>
+                <p class="text-muted small">联系方式：${data.task.contact_info || '未设置'}</p>
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-warning btn-sm" onclick="BusinessLogic.editTask(${data.task.id})" title="编辑任务">
+                  <i class="fas fa-edit"></i> 编辑
+                </button>
+                <button class="btn btn-outline-success btn-sm" onclick="BusinessLogic.republishTask(${data.task.id})" title="重新发布">
+                  <i class="fas fa-redo"></i> 重新发布
+                </button>
+                <button class="btn btn-outline-danger btn-sm" onclick="BusinessLogic.deleteTask(${data.task.id})" title="下架任务">
+                  <i class="fas fa-trash"></i> 删除
+                </button>
+              </div>
+            </div>
+          `;
+
+          if (data.assignments && data.assignments.length > 0) {
+            const assignmentsHtml = data.assignments.map(assignment => `
+              <div class="border rounded p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <strong>${assignment.assignee.name}</strong>
+                    <br>
+                    <small class="text-muted">
+                      接单时间：${assignment.created_at} |
+                      状态：${assignment.status_display}
+                    </small>
+                    <br>
+                    <small class="text-info">
+                      <i class="fas fa-phone me-1"></i>
+                      联系方式：${assignment.assignee.contact_info || '未填写'}
+                    </small>
+                  </div>
+                  <div>
+                    ${assignment.can_cancel ?
+                      '<button class="btn btn-sm btn-danger" onclick="BusinessLogic.cancelAssignment(' + assignment.id + ')">取消接单</button>' :
+                      '<span class="badge bg-secondary">' + assignment.status_display + '</span>'
+                    }
+                  </div>
+                </div>
+              </div>
+            `).join('');
+
+            document.getElementById('assignments-list').innerHTML = assignmentsHtml;
+          } else {
+            document.getElementById('assignments-list').innerHTML = `
+              <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                该任务暂无接单者。您可以：
+                <ul class="mb-0 mt-2">
+                  <li>编辑任务信息</li>
+                  <li>重新发布以增加曝光</li>
+                  <li>删除任务</li>
+                </ul>
+              </div>
+            `;
+          }
+
+          const modal = new bootstrap.Modal(document.getElementById('taskManagementModal'));
+          modal.show();
+        } catch (e) {
+          UIManager.showNotification('加载任务信息失败：' + e.message, 'error');
+        }
+      },
+
+      async editTask(taskId) {
+        if (taskId >= 1000) {
+          alert('示例数据无法编辑，请发布真实任务后再试。');
+          return;
+        }
+
+        const newTitle = prompt('请输入新标题：');
+        if (!newTitle) return;
+
+        const newContent = prompt('请输入新内容：');
+        if (!newContent) return;
+
+        const newReward = parseFloat(prompt('请输入新悬赏金额（元）：'));
+        if (!newReward || newReward <= 0) return;
+
+        try {
+          const response = await fetch(`/api/qa/tasks/${taskId}/update/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              title: newTitle,
+              content: newContent,
+              reward: newReward,
+              task_limit: 2,
+              deadline_hours: 6,
+              contact_info: '微信：example'
+            })
+          });
+
+          if (!response.ok) throw new Error(await response.text());
+
+          UIManager.showNotification('任务信息已更新！', 'success');
+          const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
+          if (modal) modal.hide();
+          await DataLoader.loadAll();
+        } catch (e) {
+          alert('更新失败：' + e.message);
+        }
+      },
+
+      async deleteTask(taskId) {
+        if (taskId >= 1000) {
+          alert('示例数据无法删除。');
+          return;
+        }
+
+        if (!confirm('确定要下架这个任务吗？下架后任务将从列表中消失，已接单的用户将被取消接单。')) return;
+
+        try {
+          const response = await fetch(`/api/qa/tasks/${taskId}/delete/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+          });
+
+          if (!response.ok) throw new Error(await response.text());
+
+          UIManager.showNotification('任务已下架！', 'success');
+          const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
+          if (modal) modal.hide();
+          await DataLoader.loadAll();
+        } catch (e) {
+          alert('删除失败：' + e.message);
+        }
+      },
+
+      async cancelAssignment(assignmentId) {
+        if (!confirm('确定要取消这个接单吗？接单者将可以重新接单。')) return;
+
+        try {
+          const response = await fetch(`/api/qa/tasks/assignments/${assignmentId}/cancel/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+          });
+
+          if (!response.ok) throw new Error(await response.text());
+
+          UIManager.showNotification('已取消接单', 'success');
+          await DataLoader.loadAll();
+          const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
+          if (modal) modal.hide();
+        } catch (e) {
+          alert('取消失败：' + e.message);
+        }
+      },
+
+      viewTaskDetails(taskId, taskData) {
+      const task = taskData.task || taskData;
+
+      let publisherContact, publisherName, rewardAmount, deadlineHours;
+
+      if (taskData.task) {
+        // 从我的接单页面来的数据
+        publisherContact = task.publisher_contact || task.contact_info || '暂未填写';
+        publisherName = task.publisher_name || taskData.author_name || '未知发布者';
+        rewardAmount = task.reward_money || taskData.reward_money || 0;
+        deadlineHours = task.deadline_hours || taskData.deadline_hours || 6;
+      } else if (taskData.author) {
+        // 从未接单列表来的数据
+        publisherContact = '任务发布后可见';
+        publisherName = taskData.author;
+        rewardAmount = taskData.reward || task.reward_money || taskData.reward_money || 0;
+        deadlineHours = taskData.deadline_hours || task.deadline_hours || 6;
+      } else {
+        publisherContact = '暂未填写';
+        publisherName = '未知发布者';
+        rewardAmount = task.reward_money || taskData.reward_money || 0;
+        deadlineHours = task.deadline_hours || taskData.deadline_hours || 6;
+      }
+
+      const modalHtml = `
+        <div class="modal fade" id="taskDetailModal" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">任务详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <h6>${task.title || '无标题'}</h6>
+                <p class="text-muted">${task.content || '无描述'}</p>
+
+                <div class="row">
+                  <div class="col-6">
+                    <strong>赏金：</strong><span class="badge bg-warning text-dark">${rewardAmount}元</span>
+                  </div>
+                  <div class="col-6">
+                    <strong>时限：</strong><span class="badge bg-info">${deadlineHours}小时</span>
+                  </div>
+                </div>
+
+                <hr>
+                <h6>发布者信息</h6>
+                <p><strong>姓名：</strong>${publisherName}</p>
+                ${publisherContact !== '任务发布后可见' ? `<p><strong>联系方式：</strong>${publisherContact}</p>` : '<p class="text-muted">联系方式将在您接单后显示</p>'}
+
+                ${taskData.status !== 'completed' ? `
+                  <hr>
+                  <div class="text-center">
+                      <button class="btn btn-success" onclick="BusinessLogic.completeTask(${taskId}); document.getElementById('taskDetailModal').querySelector('.btn-close').click();">完成任务</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const existingModal = document.getElementById('taskDetailModal');
+      if (existingModal) existingModal.remove();
+
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+      const modal = new bootstrap.Modal(document.getElementById('taskDetailModal'));
+      modal.show();
+    }
+    };
+
+    // ============ 帖子渲染器 ============
+    const PostRenderer = {
+      render(list = []) {
+        const box = document.getElementById("q-list");
+        const sectionName = State.currentSection === "qa" ? "问题" : State.currentOrder === "my_posts" ? "发布" : "任务";
+        document.getElementById("post-count").textContent = `共 ${list.length} 个${sectionName}`;
+
+        if (!list.length) {
+          box.innerHTML = `<div class="text-muted small">暂无${sectionName}</div>`;
+          return;
+        }
 
       const html = list.map(post => {
           let actionBtn = '';
           let statusBadge = '';
+          let cardClass = '';
 
-          if (currentSection === 'qa') {
-            actionBtn = `<button class="btn btn-sm btn-outline-primary" onclick="viewAnswers(${post.id}, '${post.title.replace(/'/g, "\\'").replace(/"/g, '\\"')}', '${(post.content || post.excerpt || '').replace(/'/g, "\\'").replace(/"/g, '\\"')}')">查看答案</button>`;
-          } else if (currentSection === 'job') {
-            if (isDemoData(post)) {
-              // 演示数据
-              statusBadge = '<span class="badge bg-info small">示例</span>';
-              actionBtn = `<div class="btn-group btn-group-sm">
-                <button class="btn btn-outline-primary" onclick="demoAcceptTask(` + post.id + `)">接单</button>
-                <button class="btn btn-outline-success" onclick="demoCompleteTask(` + post.id + `)">完成任务</button>
-              </div>`;
+          if (State.currentOrder === 'my_tasks') {
+            const task = post.task || post;
+            const isExpired = post.is_expired || post.is_overdue || false;
+            const remainingSeconds = post.remaining_seconds || 0;
+
+            let taskActionBtn = '';
+            // 严格按照状态优先级处理
+            if (post.status === 'cancelled') {
+              // 任务已被取消（系统超时取消或发布者取消），只显示查看详情
+              statusBadge = '<span class="badge bg-secondary small">已取消</span>';
+              taskActionBtn = `<button class="btn btn-sm btn-info" onclick="BusinessLogic.viewTaskDetails(${task.id}, ${JSON.stringify(post).replace(/"/g, '&quot;')})">查看详情</button>`;
+            } else if (post.status === 'completed') {
+              // 任务已完成
+              statusBadge = '<span class="badge bg-success small">已完成</span>';
+              taskActionBtn = `<button class="btn btn-sm btn-info" onclick="BusinessLogic.viewTaskDetails(${task.id}, ${JSON.stringify(post).replace(/"/g, '&quot;')})">查看详情</button>`;
+            } else if (isExpired) {
+              // 任务超时但还在进行中，允许放弃
+              statusBadge = '<span class="badge bg-danger small">已超时</span>';
+              taskActionBtn = `<button class="btn btn-sm btn-outline-secondary" onclick="BusinessLogic.abandonTask(${post.id})">放弃任务</button>`;
             } else {
-              // 真实数据
-              statusBadge = '<span class="badge bg-success small">可接单</span>';
-              actionBtn = `<button class="btn btn-sm btn-primary" onclick="acceptTask(` + post.id + `)">接单</button>`;
+              // 进行中任务
+              statusBadge = '<span class="badge bg-primary small">进行中</span>';
+              // post.id 是 TaskAssignment 的 id
+              taskActionBtn = `<div class="btn-group btn-group-sm">
+                <button class="btn btn-success btn-sm" onclick="BusinessLogic.completeTask(${post.id})">完成任务</button>
+                <button class="btn btn-info btn-sm" onclick="BusinessLogic.viewTaskDetails(${task.id}, ${JSON.stringify(post).replace(/"/g, '&quot;')})">任务详情</button>
+              </div>`;
+            }
+
+            // 计算剩余时间显示
+            let timeDisplay = '';
+            if (post.status !== 'completed' && !isExpired && remainingSeconds > 0) {
+              const hours = Math.floor(remainingSeconds / 3600);
+              const minutes = Math.floor((remainingSeconds % 3600) / 60);
+              if (hours > 0) {
+                timeDisplay = `<span class="text-warning">剩余 ${hours}小时${minutes}分钟</span>`;
+              } else {
+                timeDisplay = `<span class="text-warning">剩余 ${minutes}分钟</span>`;
+              }
+            } else if (isExpired) {
+              timeDisplay = '<span class="text-danger">已超时</span>';
+            }
+
+            return `
+              <div class="card mb-2 ${isExpired ? 'border-danger' : ''}">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start mb-1">
+                    <a href="#" class="fw-semibold d-block">${task.title || '无标题'}</a>
+                    <div>
+                      <span class="badge bg-success small">兼职/跑腿</span>
+                      ${statusBadge}
+                    </div>
+                  </div>
+                  <p class="text-muted small mb-2">${task.content || '无描述'}</p>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <span class="badge bg-warning text-dark">赏 ${task.reward_money || 0}元</span>
+                      ${timeDisplay ? `<span class="ms-2">${timeDisplay}</span>` : ''}
+                    </div>
+                    <div class="d-flex align-items-center">
+                      <div class="text-muted small me-2">
+                        接单时间：${post.created_at || '未知'}
+                      </div>
+                      <div class="d-flex align-items-end">
+                        ${taskActionBtn}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          if (State.currentSection === 'qa') {
+            actionBtn = `<button class="btn btn-sm btn-outline-primary" onclick="PostRenderer.viewAnswers(${post.id}, '${Utils.escapeHtml(post.title || '').replace(/'/g, "\\'")}', '${Utils.escapeHtml(post.content || post.excerpt || '').replace(/'/g, "\\'")}', ${post.author_id || 0})">查看答案</button>`;
+          } else if (State.currentSection === 'job') {
+            if (State.currentOrder === 'my_posts') {
+              const acceptedCount = post.accepted_count || 0;
+              const taskLimit = post.task_limit || 1;
+              const hasCompletedAssignments = post.has_completed_assignments || false;
+              const isPublisherDisabled = post.publisher_disabled || false;
+
+              let buttons = [`<button class="btn btn-info btn-sm" onclick="BusinessLogic.manageTask(${post.id})">管理</button>`];
+
+              if (isPublisherDisabled) {
+                // 已下架状态：显示已下架标签，提供重新上架按钮
+                statusBadge = '<span class="badge bg-secondary small">已下架</span>';
+                if (acceptedCount === 0) {
+                  buttons.push(`<button class="btn btn-success btn-sm" onclick="BusinessLogic.republishTask(${post.id})">重新上架</button>`);
+                }
+                buttons.push(`<button class="btn btn-danger btn-sm" onclick="BusinessLogic.cancelTask(${post.id})">删除</button>`);
+              } else if (acceptedCount >= taskLimit) {
+                statusBadge = '<span class="badge bg-secondary small">名额已满</span>';
+              } else if (acceptedCount > 0) {
+                statusBadge = '<span class="badge bg-primary small">部分接单</span>';
+              } else {
+                if (hasCompletedAssignments) {
+                  statusBadge = '<span class="badge bg-success small">已完成</span>';
+                } else {
+                  statusBadge = '<span class="badge bg-warning small">未接单</span>';
+                  buttons.push(`<button class="btn btn-danger btn-sm" onclick="BusinessLogic.cancelTask(${post.id})">下架</button>`);
+                }
+              }
+
+              actionBtn = buttons.length === 1 ? buttons[0] : `<div class="btn-group btn-group-sm">${buttons.join('')}</div>`;
+            } else {
+              if (Utils.isDemoData(post)) {
+                statusBadge = '<span class="badge bg-info small">示例</span>';
+                actionBtn = `<div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" onclick="DemoActions.acceptTask(${post.id})">接单</button>
+                    <button class="btn btn-outline-success" onclick="DemoActions.completeTask(${post.id})">完成任务</button>
+                </div>`;
+              } else {
+                const isAcceptedByMe = post.is_accepted_by_me;
+                const taskCompletedByMe = post.task_completed_by_me;
+
+                if (taskCompletedByMe) {
+                  statusBadge = '<span class="badge bg-success small">已完成</span>';
+                  actionBtn = '<span class="text-muted small">任务已完成</span>';
+                  cardClass = 'bg-light border-secondary';
+                } else if (isAcceptedByMe) {
+                  statusBadge = '<span class="badge bg-primary small">已接单</span>';
+                  actionBtn = `<button class="btn btn-sm btn-success" onclick="BusinessLogic.completeTask(${post.id})">完成任务</button>`;
+                  cardClass = 'border-primary';
+                } else {
+                  const acceptedCount = post.accepted_count || 0;
+                  const taskLimit = post.task_limit || 1;
+                  const isOwnPost = post.author_id === State.currentUserId;
+
+                  if (acceptedCount >= taskLimit) {
+                    statusBadge = '<span class="badge bg-secondary small">名额已满</span>';
+                    actionBtn = '<span class="text-muted small">名额已满</span>';
+                    cardClass = 'bg-light border-secondary opacity-75';
+                  } else if (isOwnPost) {
+                    statusBadge = '<span class="badge bg-info small">我的发布</span>';
+                    actionBtn = '<span class="text-muted small">不能接自己的任务</span>';
+                    cardClass = 'bg-light border-secondary opacity-50';
+                  } else {
+                    statusBadge = '<span class="badge bg-success small">可接单</span>';
+                    actionBtn = `<button class="btn btn-sm btn-primary" onclick="BusinessLogic.acceptTask(${post.id})">接单</button>`;
+                    cardClass = '';
+                  }
+                }
+              }
             }
           }
 
           return `
-            <div class="card mb-2">
+            <div class="card mb-2 ${cardClass || ''}">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-1">
                   <a href="#" class="fw-semibold d-block">${post.title || '无标题'}</a>
@@ -382,7 +1378,7 @@
                   </div>
                   <div class="d-flex align-items-center">
                     <div class="text-muted small me-2">
-                      ${(post.answers || 0)} ${currentSection === "qa" ? "回答" : "响应"} · ${(post.views || 0)} 浏览 · ${(post.author || '匿名')}
+                      ${(post.answers || 0)} ${State.currentSection === "qa" ? "回答" : "响应"} · ${(post.views || 0)} 浏览 · ${Utils.escapeHtml(post.author || '匿名')}
                     </div>
                     ${actionBtn}
                   </div>
@@ -393,315 +1389,405 @@
         }).join('');
 
       box.innerHTML = html;
+      },
+
+      async viewAnswers(questionId, questionTitle, questionContent, questionAuthorId) {
+        try {
+          // 打开新问题时清空输入框
+          const answerContent = document.getElementById('answer-content');
+          if (answerContent) answerContent.value = '';
+
+          if (!State.userInfoLoaded) {
+            await APIManager.getCurrentUser();
+          }
+
+          UIManager.showLoading('answers-list');
+
+          // 添加时间戳防止缓存
+          const apiUrl = `/api/qa/questions/${questionId}/answers/?_t=${Date.now()}`;
+          const answersRes = await fetch(apiUrl, {
+            credentials: 'same-origin'
+          });
+
+          if (!answersRes.ok) {
+            throw new Error(`API请求失败: ${answersRes.status}`);
+          }
+
+          const responseText = await answersRes.text();
+          // 后端返回直接数组，需要直接解析
+          const answers = JSON.parse(responseText);
+
+          const escapedTitle = Utils.escapeHtml(questionTitle || '未知问题');
+          const escapedContent = Utils.escapeHtml(questionContent || '无内容');
+
+          // 渲染问题标题和内容
+          document.getElementById('question-content').innerHTML = `
+            <h6>${escapedTitle}</h6>
+            <p class="text-muted">${escapedContent}</p>
+            <div class="small text-muted">
+              ${answers.length} 个回答
+            </div>
+          `;
+
+          this.renderAnswers(answers, questionId, State.currentUserId, questionAuthorId);
+
+          const modal = new bootstrap.Modal(document.getElementById('answersModal'));
+          modal.show();
+
+        } catch (e) {
+          console.error('加载答案失败：', e);
+          UIManager.showNotification('加载答案失败：' + e.message, 'error');
+          document.getElementById('question-content').innerHTML = `<div class="alert alert-danger">加载问题详情失败</div>`;
+          document.getElementById('answers-list').innerHTML = `<div class="alert alert-danger">加载答案失败：${e.message}</div>`;
+          const modal = new bootstrap.Modal(document.getElementById('answersModal'));
+          modal.show();
+        }
+      },
+
+      renderAnswers(answers, questionId, currentUserId, questionAuthorId) {
+        if (answers.length === 0) {
+          document.getElementById('answers-list').innerHTML = '<div class="text-muted">暂无答案，快来抢答吧！</div>';
+        } else {
+          const answersHtml = answers.map(answer => `
+            <div class="card mb-3">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div class="d-flex align-items-center">
+                    <span class="fw-semibold">${Utils.escapeHtml(answer.author || '匿名用户')}</span>
+                    ${answer.is_accepted ? '<span class="badge bg-success ms-2">已采纳</span>' : ''}
+                  </div>
+                  <div class="text-muted small">
+                    ${Utils.formatTime(answer.time)}
+                  </div>
+                </div>
+                <p class="mb-2">${Utils.escapeHtml(answer.content)}</p>
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <button class="btn btn-sm ${answer.user_liked ? 'btn-danger' : 'btn-outline-danger'} me-1 answer-like-btn"
+                            onclick="PostRenderer.likeAnswer(${answer.id}, this)"
+                            ${!currentUserId ? 'disabled' : ''}>
+                      <i class="${answer.user_liked ? 'fas' : 'far'} fa-thumbs-up"></i>
+                      <span class="answer-likes">${answer.likes || 0}</span>
+                    </button>
+                    ${currentUserId && questionId && currentUserId === questionAuthorId && !answer.is_accepted && currentUserId !== answer.author_id ?
+                      `<button class="btn btn-sm btn-success" onclick="PostRenderer.acceptAnswer(${answer.id})">采纳答案</button>` : ''
+                    }
+                  </div>
+                  <span class="text-muted small">${answer.likes || 0} 赞</span>
+                </div>
+              </div>
+            </div>
+          `).join('');
+          document.getElementById('answers-list').innerHTML = answersHtml;
+        }
+
+        const answerForm = document.getElementById('answer-form');
+        if (currentUserId) {
+          answerForm.style.display = 'block';
+          document.getElementById('submit-answer').onclick = () => PostRenderer.submitAnswer(questionId);
+        } else {
+          answerForm.style.display = 'none';
+        }
+      },
+
+      async likeAnswer(answerId, btn) {
+        try {
+          const res = await fetch(`/api/qa/answers/${answerId}/like/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin'
+          });
+
+          const errorText = await res.text();
+          if (!res.ok) {
+            try {
+              const errorData = JSON.parse(errorText);
+              throw new Error(errorData.message || '操作失败');
+            } catch (e) {
+              throw new Error(errorText || '操作失败');
+            }
+          }
+
+          const data = await JSON.parse(errorText);
+          const span = btn.querySelector('.answer-likes');
+          if (span) span.textContent = data.likes;
+
+          // 更新按钮样式和图标
+          if (data.action === 'like') {
+            btn.className = 'btn btn-sm btn-danger me-1 answer-like-btn';
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = 'fas fa-thumbs-up';
+          } else if (data.action === 'unlike') {
+            btn.className = 'btn btn-sm btn-outline-danger me-1 answer-like-btn';
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = 'far fa-thumbs-up';
+          }
+
+          UIManager.showNotification(data.action === 'like' ? '点赞成功！' : '已取消点赞', 'success');
+
+        } catch (e) {
+          console.error('点赞失败：', e);
+          UIManager.showNotification(e.message, 'error');
+        }
+      },
+
+      async acceptAnswer(answerId) {
+        if (!confirm('确定要采纳这个答案吗？采纳后将无法更改。')) return;
+
+        try {
+          const res = await fetch(`/api/qa/answers/${answerId}/accept/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin'
+          });
+
+          const errorText = await res.text();
+          if (!res.ok) {
+            try {
+              const errorData = JSON.parse(errorText);
+              throw new Error(errorData.message || '操作失败');
+            } catch (e) {
+              throw new Error(errorText || '操作失败');
+            }
+          }
+
+          const data = await JSON.parse(errorText);
+
+          // 显示奖励信息
+          if (data.reward_coins > 0) {
+            UIManager.showNotification(`${data.message || '答案已采纳！'} 回答者获得 ${data.reward_coins} 虚拟币奖励`, 'success');
+          } else {
+            UIManager.showNotification(data.message || '答案已采纳！', 'success');
+          }
+
+          // 更新虚拟币显示
+          if (typeof window.triggerCoinUpdate === 'function') {
+            window.triggerCoinUpdate({ source: 'answer_accepted', answerId: answerId });
+          }
+
+          // 关闭模态框
+          const modal = bootstrap.Modal.getInstance(document.getElementById('answersModal'));
+          if (modal) modal.hide();
+
+        } catch (e) {
+          UIManager.showNotification('采纳失败：' + e.message, 'error');
+        }
+      },
+
+      async submitAnswer(questionId) {
+        const content = document.getElementById('answer-content').value.trim();
+        const validationError = Validator.validateAnswer(content);
+
+        if (validationError) {
+          UIManager.showNotification(validationError, 'error');
+          return;
+        }
+
+        try {
+          const res = await fetch(`/api/qa/questions/${questionId}/answer/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify({content})
+          });
+
+          const errorText = await res.text();
+          if (!res.ok) {
+            // 尝试解析错误信息
+            try {
+              const errorData = JSON.parse(errorText);
+              throw new Error(errorData.message || '提交失败');
+            } catch (e) {
+              throw new Error(errorText || '提交失败');
+            }
+          }
+
+          UIManager.showNotification('答案提交成功！', 'success');
+          document.getElementById('answer-content').value = '';
+
+          // 刷新答案列表（添加时间戳防止缓存）
+          const answersRes = await fetch(`/api/qa/questions/${questionId}/answers/?_t=${Date.now()}`, {
+            credentials: 'same-origin'
+          });
+          if (answersRes.ok) {
+            const answers = await answersRes.json();
+            // 更新显示的回答数量
+            const questionContent = document.getElementById('question-content');
+            if (questionContent) {
+              const currentHtml = questionContent.innerHTML;
+              const updatedHtml = currentHtml.replace(
+                /(\d+)\s*个回答/,
+                `${answers.length} 个回答`
+              );
+              questionContent.innerHTML = updatedHtml;
+            }
+            // 重新渲染答案列表
+            this.renderAnswers(answers, questionId, State.currentUserId, null);
+          }
+
+        } catch (e) {
+          console.error('提交答案失败：', e);
+          UIManager.showNotification(e.message, 'error');
+        }
+      }
     };
 
-    async function loadAll(){
-      console.log('🔄 开始加载问答数据...');
-      try{
-        let postsApiUrl;
-        if (currentOrder === 'my_posts') {
-          postsApiUrl = '/api/qa/my/posts/';
-        } else {
-          postsApiUrl = api.list+`?section=${currentSection}&order=${currentOrder}`;
-        }
+    // ============ 数据加载器 ============
+    const DataLoader = {
+      async loadAll() {
+        console.log('🔄 开始加载问答数据...');
+        UIManager.showLoading('q-list');
 
-        console.log('API URL:', postsApiUrl);
+        try {
+          // 加载敏感词列表（供前端验证使用）
+          await this.loadSensitiveWords();
 
-        // 改进API请求逻辑：先检查响应状态，再解析JSON
-        async function safeFetch(url, description) {
-          try {
-            const response = await fetch(url);
-            console.log(`${description} API response:`, response.status);
-            if (!response.ok) {
-              throw new Error(`${description} API failed: ${response.status} ${response.statusText}`);
-            }
-            return await response.json();
-          } catch (e) {
-            console.error(`${description} API error:`, e);
-            throw e; // 重新抛出错误，让上层处理
+          const promises = [
+            APIManager.getPosts(State.currentSection, State.currentOrder),
+            APIManager.getTags(State.currentSection),
+            APIManager.getRank(State.currentSection)
+          ];
+
+          // 加载我的任务数据（用于判断哪些任务已被我接单，以及用于"我的接单"页面显示）
+          // 注意：当 order 是 my_tasks 时，getPosts 已经调用了 my/tasks API，所以这里跳过
+          if (State.currentSection === 'job' && State.currentOrder === 'my_posts') {
+            // "我的发布"不需要加载我的任务数据
+          } else if (State.currentSection === 'job' && State.currentOrder !== 'my_tasks') {
+            // 非"我的接单"页面需要加载进行中的任务（用于标记"已接单"状态）
+            promises.push(
+              APIManager.getCurrentUser().then(() => {
+                return APIManager.safeFetch('/api/qa/my/tasks/', 'MyTasks').then(data => {
+                  return data && data.tasks ? data.tasks : [];
+                }).catch(() => []);
+              })
+            );
           }
-        }
-
-        // 并行获取数据
-        const promises = [
-          safeFetch(postsApiUrl, 'Posts'),
-          safeFetch(api.tags + `?section=${currentSection}`, 'Tags'),
-          safeFetch(api.rank, 'Rank')
-        ];
-
-        // 如果是兼职板块且不是查看我的发布，添加我的任务请求
-        if (currentSection === 'job' && currentOrder !== 'my_posts') {
-          promises.push(
-            safeFetch('/api/qa/my/tasks/', 'MyTasks').catch(() => [])
-          );
-        }
+          // 当 order === 'my_tasks' 时，getPosts 已经返回了任务数据，不需要额外加载
 
         const results = await Promise.all(promises);
         let posts, tags, ranks, myTasks = [];
 
-        if (currentSection === 'job' && currentOrder !== 'my_posts' && results.length >= 4) {
+        // "我的接单"页面：getPosts 返回的就是任务数据，不需要 myTasks
+        if (State.currentOrder === 'my_tasks') {
+          [posts, tags, ranks] = results;
+          myTasks = posts;  // posts 就是任务数据
+        } else if (State.currentSection === 'job' && results.length >= 4) {
           [posts, tags, ranks, myTasks] = results;
         } else {
           [posts, tags, ranks] = results;
-          myTasks = []; // 确保myTasks始终被初始化
+          myTasks = [];
         }
 
-        console.log('Parsed data - posts:', posts.length, 'tags:', tags.length, 'ranks:', ranks.length);
+        console.log('Parsed data - posts:', posts.length, 'tags:', tags.length, 'ranks:', ranks.length, 'myTasks:', myTasks.length);
 
-        // 更新已接单任务状态
-        acceptedTasks.clear();
-        if (myTasks && Array.isArray(myTasks)) {
+        State.clearAcceptedTasks();
+
+        // 更新 acceptedTasks 集合（用于在其他列表中标记"已接单"状态）
+        if (State.currentOrder === 'my_tasks') {
+          // "我的接单"页面：从返回的任务列表中提取进行中的任务
+          posts.forEach(post => {
+            // post 是从 /api/qa/my/tasks/ 返回的数据，结构为 {id, task: {...}, status, ...}
+            if (post.status === 'accepted' || post.status === 'in_progress') {
+              const taskId = post.task ? post.task.id : post.id;
+              State.addAcceptedTask(taskId);
+              console.log('我的接单任务 taskId:', taskId, 'status:', post.status);
+            }
+          });
+        } else {
+          // 非"我的接单"页面
           myTasks.forEach(task => {
             if (task.status === 'accepted' || task.status === 'in_progress') {
-              acceptedTasks.add(task.task.id);
+              State.addAcceptedTask(task.task.id);
+              console.log('添加进行中任务到acceptedTasks:', task.task.id);
+            }
+          });
+
+          posts.forEach(post => {
+            if (post.is_accepted_by_me && !post.task_completed_by_me) {
+              State.addAcceptedTask(post.id);
+              console.log('从posts列表添加任务到acceptedTasks:', post.id);
             }
           });
         }
 
-        renderPosts(posts);
-        document.getElementById("q-tags").innerHTML=tags.map(t=>`<span class="badge bg-light text-muted me-1">#${t}</span>`).join("")||'<span class="text-muted small">暂无</span>';
-        document.getElementById("answer-rank").innerHTML=ranks.map((r, index)=>`
+          PostRenderer.render(posts);
+          this.renderTags(tags);
+          this.renderRanks(ranks);
+
+          console.log('✅ 问答数据加载完成');
+        } catch (e) {
+          console.error('❌ loadAll failed:', e);
+          this.renderError();
+        }
+      },
+
+      renderTags(tags) {
+        const tagsHtml = tags.map(t => `<span class="badge bg-light text-muted me-1">#${Utils.escapeHtml(t)}</span>`).join("") || '<span class="text-muted small">暂无</span>';
+        document.getElementById("q-tags").innerHTML = tagsHtml;
+      },
+
+      renderRanks(ranks) {
+        const rankInfo = State.currentSection === 'job'
+          ? { label: '个任务', sublabel: '接单', unit: '任务达人' }
+          : { label: '个答案', sublabel: '赞', unit: '解答高手' };
+
+        const ranksHtml = ranks.map((r, index) => `
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center">
               <span class="badge bg-secondary me-2">${index + 1}</span>
-              <span>${r.name}</span>
+              <span>${Utils.escapeHtml(r.name)}</span>
             </div>
             <div class="text-end">
-              <small class="text-muted d-block">${r.count}个答案 · ${r.likes || 0}赞</small>
+              <small class="text-muted d-block">${r.count}${rankInfo.label} · ${r.likes || 0}${rankInfo.sublabel}</small>
               <small class="badge bg-primary">${r.score || r.count}分</small>
             </div>
           </li>
-        `).join("")||'<li class="list-group-item text-muted small">暂无数据</li>';
-        console.log('✅ 问答数据加载完成');
-      }catch(e){
-        console.error('❌ loadAll failed:', e);
-        // 如果API失败，显示一些测试数据
-        console.log('显示测试数据...');
-        const testPosts = [
-          {
-            id: 1001,
-            title: '测试问题：如何学习编程？',
-            excerpt: '我想学习编程，但不知道从哪里开始，有什么建议吗？',
-            author: '测试用户',
-            answers: 5,
-            views: 120,
-            reward: 10,
-            type: 'qa'
-          },
-          {
-            id: 1002,
-            title: '帮忙取快递',
-            excerpt: '在宿舍楼下取快递，酬劳5元',
-            author: '学生A',
-            answers: 2,
-            views: 45,
-            reward: 5,
-            type: 'job'
-          }
-        ];
-        renderPosts(testPosts);
-        document.getElementById("q-tags").innerHTML = '<span class="badge bg-light text-muted me-1">#编程</span><span class="badge bg-light text-muted me-1">#学习</span>';
-        document.getElementById("answer-rank").innerHTML = '<li class="list-group-item text-muted small">暂无数据</li>';
-      }
-    }
+        `).join("") || '<li class="list-group-item text-muted small">暂无数据</li>';
 
+        document.getElementById("answer-rank").innerHTML = ranksHtml;
+      },
 
-    // 更新筛选按钮的视觉状态
-    function updateFilterButtons() {
-      // 移除所有按钮的激活状态
-      document.querySelectorAll('[data-order]').forEach(btn => {
-        btn.classList.remove('filter-btn-active');
-      });
-
-      // 为当前选中的按钮添加激活状态
-      const activeBtn = document.querySelector(`[data-order="${currentOrder}"]`);
-      if (activeBtn) {
-        activeBtn.classList.add('filter-btn-active');
-      }
-    }
-
-
-
-    // 计算虚拟币消耗
-    function calculateCoinCost(section, taskData = null) {
-      if (section === 'job') {
-        // 兼职任务：固定3个虚拟币发布费
-        return 3;
-      } else {
-        // 问答：固定5个虚拟币
-        return 5;
-      }
-    }
-
-    // 更新界面显示
-    function updateSectionUI() {
-      const title = document.getElementById('section-title');
-      const postTitle = document.getElementById('post-title');
-      const toggleBtn = document.getElementById('toggle-post');
-      const tagSection = document.getElementById('tag-section');
-      const jobSettings = document.getElementById('job-settings');
-      const costAmount = document.getElementById('cost-amount');
-
-      // 控制"我的回答"按钮的显示
-      const myAnswersBtn = document.querySelector('.qa-only[data-order="my_answers"]');
-      if (myAnswersBtn) {
-        myAnswersBtn.style.display = currentSection === 'qa' ? 'inline-block' : 'none';
-      }
-
-      // 控制"我的接单"和"我的发布"按钮的显示
-      const myTasksBtn = document.querySelector('.job-only[data-order="my_tasks"]');
-      if (myTasksBtn) {
-        myTasksBtn.style.display = currentSection === 'job' ? 'inline-block' : 'none';
-      }
-
-      const myPostsBtn = document.querySelector('.job-only[data-order="my_posts"]');
-      if (myPostsBtn) {
-        myPostsBtn.style.display = currentSection === 'job' ? 'inline-block' : 'none';
-      }
-
-      // 更新筛选按钮状态
-      updateFilterButtons();
-
-      if (currentSection === 'job') {
-        title.innerHTML = '<i class="fas fa-running me-2"></i>兼职/跑腿';
-        postTitle.innerHTML = '<i class="fas fa-hand-paper me-2"></i>发布任务';
-        toggleBtn.textContent = '发布任务';
-        jobSettings.style.display = 'block';
-        tagSection.innerHTML = '<span class="badge bg-light text-success me-1">#兼职</span><span class="badge bg-light text-success me-1">#跑腿</span>';
-        costAmount.textContent = '3'; // 兼职任务固定3个虚拟币
-      } else {
-        title.innerHTML = '<i class="fa-solid fa-comments me-2"></i>问答区';
-        postTitle.innerHTML = '<i class="fa-solid fa-circle-question me-2"></i>我要提问';
-        toggleBtn.textContent = '发布内容';
-        jobSettings.style.display = 'none';
-        tagSection.innerHTML = '<span class="badge bg-light text-muted me-1">#课程</span><span class="badge bg-light text-muted me-1">#生活</span>';
-        costAmount.textContent = '5'; // 问答固定5个虚拟币
-      }
-    }
-
-    // 获取当前用户信息
-    let currentUserId = null;
-    let userInfoLoaded = false;
-
-    async function loadCurrentUser() {
-      try {
-        const res = await fetch('/api/profile/');
-        if (res.ok) {
-          const data = await res.json();
-          currentUserId = data.id;
-          currentUser = data; // 存储完整用户信息
-          userInfoLoaded = true;
-          console.log('用户信息加载完成:', data.username);
-        } else {
-          console.warn('获取用户信息失败，状态码:', res.status);
-          userInfoLoaded = true; // 即使失败也标记为已尝试加载
-        }
-      } catch (e) {
-        console.warn('获取用户信息失败:', e);
-        userInfoLoaded = true; // 即使失败也标记为已尝试加载
-      }
-    }
-
-    // 等待用户信息加载完成
-    async function ensureUserInfoLoaded() {
-      if (!userInfoLoaded) {
-        await loadCurrentUser();
-      }
-      return userInfoLoaded;
-    }
-
-    // 完成任务
-    async function completeTask(taskId) {
-      if (!confirm('确认任务已完成吗？')) return;
-
-      try {
-        const res = await fetch('/api/qa/tasks/complete/', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({task_id: taskId})
-        });
-
-        if (!res.ok) throw new Error(await res.text());
-
-        acceptedTasks.delete(taskId); // 移除已完成的任务
-        showSuccess('任务完成！请联系发布者领取人民币奖励。');
-
-        // 触发全局虚拟币更新事件（完成任务会获得虚拟币）
-        if (typeof window.triggerCoinUpdate === 'function') {
-          window.triggerCoinUpdate({ source: 'task_complete', taskId: taskId });
-        }
-
-        loadAll();
-      } catch (e) {
-        showError('提交失败：' + e.message);
-      }
-    }
-
-    // 管理任务
-    async function manageTask(taskId) {
-      // 检查是否是测试数据
-      if (taskId >= 1000) {
-        // 测试数据：显示管理功能演示
-        demoManageTask(taskId);
-        return;
-      }
-
-      try {
-        const res = await fetch(`/api/qa/tasks/${taskId}/assignments/`);
-        if (!res.ok) throw new Error(await res.text());
-
-        const data = await res.json();
-
-        // 更新模态框内容
-        document.getElementById('task-info').innerHTML = `
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <h6>${data.task.title}</h6>
-              <p class="text-muted small">已接单：${data.task.accepted_count}/${data.task.task_limit}</p>
-            </div>
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-outline-warning btn-sm" onclick="editTask(` + data.task.id + `)" title="编辑任务">
-                <i class="fas fa-edit"></i>
-              </button>
-              <button class="btn btn-outline-danger btn-sm" onclick="deleteTask(` + data.task.id + `)" title="下架任务">
-                <i class="fas fa-trash"></i>
-              </button>
-            </div>
+      renderError() {
+        // 显示暂无数据提示，而不是硬编码的测试数据
+        document.getElementById("question-list").innerHTML = `
+          <div class="text-center py-5">
+            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+            <p class="text-muted">暂无数据，请稍后刷新页面</p>
           </div>
         `;
+        this.renderTags([]);
+        document.getElementById("answer-rank").innerHTML = '<li class="list-group-item text-muted small">暂无数据</li>';
+      },
 
-        const assignmentsHtml = data.assignments.map(assignment => `
-          <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
-            <div>
-              <strong>${assignment.assignee.name}</strong>
-              <br>
-              <small class="text-muted">
-                接单时间：${assignment.created_at} |
-                状态：${assignment.status_display}
-              </small>
-            </div>
-            <div>
-              ${assignment.can_cancel ?
-                '<button class="btn btn-sm btn-danger" onclick="cancelAssignment(' + assignment.id + ')">取消接单</button>' :
-                '<span class="text-muted small">不可取消</span>'
-              }
-            </div>
-          </div>
-        `).join('');
-
-        document.getElementById('assignments-list').innerHTML = assignmentsHtml || '<p class="text-muted">暂无接单者</p>';
-
-        // 显示模态框
-        const modal = new bootstrap.Modal(document.getElementById('taskManagementModal'));
-        modal.show();
-      } catch (e) {
-        showError('加载任务信息失败：' + e.message);
+      async loadSensitiveWords() {
+        // 从后端加载敏感词列表
+        try {
+          const response = await fetch('/api/sensitive-words/', {
+            credentials: 'same-origin'
+          });
+          if (response.ok) {
+            const data = await response.json();
+            State.sensitiveWords = data.words || [];
+            console.log(`✅ 加载了 ${State.sensitiveWords.length} 个敏感词`);
+          }
+        } catch (error) {
+          console.warn('⚠️ 加载敏感词失败，将使用空列表:', error);
+          State.sensitiveWords = [];
+        }
       }
-    }
+    };
 
-    // 演示功能：管理任务
-    function demoManageTask(taskId) {
-      // 模拟任务数据
+    // ============ 演示功能 ============
+    const DemoActions = {
+      acceptTask(taskId) {
+        alert('🎯 示例功能：接单\n\n您点击了"接单"按钮\n\n实际操作：系统会检查您的接单数量限制，确认接单后会显示发布者的联系方式。');
+      },
+
+      completeTask(taskId) {
+        alert('✅ 示例功能：完成任务\n\n您点击了"完成任务"按钮\n\n实际操作：系统会检查任务是否超时，如果超时会扣除100虚拟币，否则标记任务完成。');
+      },
+
+      manageTask(taskId) {
       const demoTask = {
         title: taskId === 1001 ? "帮拿快递到宿舍楼下" :
                taskId === 1002 ? "图书馆帮借书" :
@@ -710,7 +1796,6 @@
         task_limit: taskId === 1001 ? 2 : taskId === 1004 ? 3 : 1
       };
 
-      // 更新模态框内容
       document.getElementById('task-info').innerHTML = `
         <h6>${demoTask.title}</h6>
         <p class="text-muted small">已接单：${demoTask.accepted_count}/${demoTask.task_limit}</p>
@@ -752,334 +1837,92 @@
 
       document.getElementById('assignments-list').innerHTML = assignmentsHtml || '<p class="text-muted">暂无接单者</p>';
 
-      // 显示模态框
       const modal = new bootstrap.Modal(document.getElementById('taskManagementModal'));
       modal.show();
-    }
+      },
 
-    // 演示功能：取消接单
-    function demoCancelAssignment(assignmentId) {
-      alert('🚫 示例功能：取消接单\n\n您点击了"取消接单"按钮\n\n实际操作：系统会取消这个接单分配，被取消的用户可以重新接单其他任务。');
-    }
-
-    // 编辑任务
-    async function editTask(taskId) {
-      if (taskId >= 1000) {
-        alert('示例数据无法编辑，请发布真实任务后再试。');
-        return;
+      demoCancelAssignment(assignmentId) {
+        alert('🚫 示例功能：取消接单\n\n您点击了"取消接单"按钮\n\n实际操作：系统会取消这个接单分配，被取消的用户可以重新接单其他任务。');
       }
+    };
 
-      // 这里可以打开一个编辑模态框，暂时用简单的方式演示
-      const newTitle = prompt('请输入新标题：');
-      if (!newTitle) return;
-
-      const newContent = prompt('请输入新内容：');
-      if (!newContent) return;
-
-      const newReward = parseFloat(prompt('请输入新悬赏金额（元）：'));
-      if (!newReward || newReward <= 0) return;
-
-      try {
-        const res = await fetch(`/api/qa/tasks/${taskId}/update/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            title: newTitle,
-            content: newContent,
-            reward: newReward,
-            task_limit: 2, // 可以保持不变
-            deadline_hours: 6, // 可以保持不变
-            contact_info: '微信：example' // 可以保持不变
-          })
-        });
-
-        if (!res.ok) throw new Error(await res.text());
-
-        showSuccess('任务信息已更新！');
-        // 关闭模态框并重新加载数据
-        const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
-        if (modal) modal.hide();
-        loadAll();
-      } catch (e) {
-        alert('更新失败：' + e.message);
-      }
-    }
-
-    // 删除任务
-    async function deleteTask(taskId) {
-      if (taskId >= 1000) {
-        alert('示例数据无法删除。');
-        return;
-      }
-
-      if (!confirm('确定要下架这个任务吗？下架后任务将从列表中消失，已接单的用户将被取消接单。')) return;
-
-      try {
-        const res = await fetch(`/api/qa/tasks/${taskId}/delete/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'}
-        });
-
-        if (!res.ok) throw new Error(await res.text());
-
-        showSuccess('任务已下架！');
-        // 关闭模态框并重新加载数据
-        const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
-        if (modal) modal.hide();
-        loadAll();
-      } catch (e) {
-        alert('删除失败：' + e.message);
-      }
-    }
-
-    // 取消任务分配
-    async function cancelAssignment(assignmentId) {
-      if (!confirm('确定要取消这个接单吗？接单者将可以重新接单。')) return;
-
-      try {
-        const res = await fetch(`/api/qa/tasks/assignments/${assignmentId}/cancel/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'}
-        });
-
-        if (!res.ok) throw new Error(await res.text());
-
-        showSuccess('已取消接单');
-        // 重新加载任务管理界面
-        loadAll();
-        // 如果模态框还开着，关闭它
-        const modal = bootstrap.Modal.getInstance(document.getElementById('taskManagementModal'));
-        if (modal) modal.hide();
-      } catch (e) {
-        alert('取消失败：' + e.message);
-      }
-    }
-
-    // 演示功能：接单
-    function demoAcceptTask(taskId) {
-      alert('🎯 示例功能：接单\n\n您点击了"接单"按钮\n\n实际操作：系统会检查您的接单数量限制，确认接单后会显示发布者的联系方式。');
-    }
-
-    // 演示功能：完成任务
-    function demoCompleteTask(taskId) {
-      alert('✅ 示例功能：完成任务\n\n您点击了"完成任务"按钮\n\n实际操作：系统会检查任务是否超时，如果超时会扣除100虚拟币，否则标记任务完成。');
-    }
-
-    // 演示功能：取消任务
-    function demoCancelTask(taskId) {
-      alert('❌ 示例功能：取消任务\n\n您点击了"取消"按钮\n\n实际操作：接单者可以取消已接的任务，发布者可以下架任务。');
-    }
-
-    // 查看答案
-    async function viewAnswers(questionId, questionTitle, questionContent) {
-      try {
-        // 确保用户信息已加载
-        await ensureUserInfoLoaded();
-
-        console.log('正在获取问题', questionId, '的答案...');
-        console.log('问题标题:', questionTitle);
-        console.log('问题内容:', questionContent);
-
-        if (!questionId || isNaN(questionId)) {
-          throw new Error('无效的问题ID: ' + questionId);
-        }
-
-        // 获取答案列表
-        const apiUrl = `/api/qa/questions/${questionId}/answers/`;
-        console.log('API URL:', apiUrl);
-
-        const answersRes = await fetch(apiUrl);
-        console.log('答案API响应状态:', answersRes.status);
-        console.log('答案API响应头:', [...answersRes.headers.entries()]);
-
-        if (!answersRes.ok) {
-          throw new Error(`API请求失败: ${answersRes.status}`);
-        }
-
-        const responseText = await answersRes.text();
-        console.log('API原始响应:', responseText);
-
-        const answersData = JSON.parse(responseText);
-        const answers = answersData.results || answersData || [];
-
-        console.log('解析后的答案数据:', answers);
-
-        // 使用传入的问题数据
-        const question = {
-          title: questionTitle || '未知问题',
-          content: questionContent || '无内容',
-          id: questionId
-        };
-
-        // 显示问题内容
-        document.getElementById('question-content').innerHTML = `
-          <h6>${question.title || '未知问题'}</h6>
-          <p class="text-muted">${question.content || question.excerpt || '无内容'}</p>
-          <div class="small text-muted">
-            ${question.reward > 0 ? `<span class="badge bg-warning text-dark">悬赏 ${question.reward}元</span>` : ''}
-            ${question.answers || 0} 个回答 · ${question.views || 0} 次浏览 · 提问者: ${question.author || '匿名'}
-          </div>
-        `;
-
-        // 显示答案列表
-        if (answers.length === 0) {
-          document.getElementById('answers-list').innerHTML = '<div class="text-muted">暂无答案，快来抢答吧！</div>';
-        } else {
-          const answersHtml = answers.map(answer => `
-            <div class="card mb-3">
-              <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                  <div class="d-flex align-items-center">
-                    <span class="fw-semibold">${answer.author || '匿名用户'}</span>
-                    ${answer.is_accepted ? '<span class="badge bg-success ms-2">已采纳</span>' : ''}
-                  </div>
-                  <div class="text-muted small">
-                    ${answer.time || '未知时间'}
-                  </div>
-                </div>
-                <p class="mb-2">${answer.content}</p>
-                <div class="d-flex justify-content-between align-items-center">
-                  <div>
-                    <button class="btn btn-sm btn-outline-success me-1" onclick="likeAnswer(${answer.id})">
-                      <i class="fas fa-thumbs-up"></i> ${answer.likes || 0}
-                    </button>
-                    ${currentUserId && question.id ?
-                      `<button class="btn btn-sm btn-success" onclick="acceptAnswer(${answer.id})">采纳答案</button>` : ''
-                    }
-                  </div>
-                  <span class="text-muted small">${answer.likes || 0} 赞</span>
-                </div>
-              </div>
-            </div>
-          `).join('');
-          document.getElementById('answers-list').innerHTML = answersHtml;
-        }
-
-        // 显示回答表单（如果用户已登录）
-        const answerForm = document.getElementById('answer-form');
-        if (typeof currentUserId !== 'undefined' && currentUserId !== null) {
-          answerForm.style.display = 'block';
-          document.getElementById('submit-answer').onclick = () => submitAnswer(questionId);
-        } else {
-          answerForm.style.display = 'none';
-        }
-
-        // 显示模态框
-        const modal = new bootstrap.Modal(document.getElementById('answersModal'));
-        modal.show();
-
-        } catch (e) {
-          console.error('加载答案失败：', e);
-          showError('加载答案失败：' + e.message);
-          // 显示错误信息在模态框中
-          document.getElementById('question-content').innerHTML = `<div class="alert alert-danger">加载问题详情失败</div>`;
-          document.getElementById('answers-list').innerHTML = `<div class="alert alert-danger">加载答案失败：${e.message}</div>`;
-          // 仍然显示模态框
-          const modal = new bootstrap.Modal(document.getElementById('answersModal'));
-          modal.show();
-        }
-    }
-
-    // 点赞答案
-    async function likeAnswer(answerId) {
-      try {
-        const res = await fetch(`/api/qa/answers/${answerId}/like/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'}
-        });
-        if (!res.ok) throw new Error(await res.text());
-        showSuccess('点赞成功！');
-        // 重新加载当前模态框内容（这里简化处理）
-        location.reload();
-      } catch (e) {
-        alert('点赞失败：' + e.message);
-      }
-    }
-
-    // 采纳答案
-    async function acceptAnswer(answerId) {
-      if (!confirm('确定要采纳这个答案吗？采纳后将无法更改。')) return;
-      try {
-        const res = await fetch(`/api/qa/answers/${answerId}/accept/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'}
-        });
-        if (!res.ok) throw new Error(await res.text());
-        showSuccess('答案已采纳！');
-        // 重新加载当前模态框内容
-        location.reload();
-      } catch (e) {
-        alert('采纳失败：' + e.message);
-      }
-    }
-
-    // 提交答案
-    async function submitAnswer(questionId) {
-      const content = document.getElementById('answer-content').value.trim();
-      if (!content) {
-        showError('请输入答案内容');
-        return;
-      }
-
-      try {
-        const res = await fetch(`/api/qa/questions/${questionId}/answer/`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({content})
-        });
-        if (!res.ok) throw new Error(await res.text());
-        showSuccess('答案提交成功！');
-        document.getElementById('answer-content').value = '';
-        // 重新加载答案列表
-        location.reload();
-      } catch (e) {
-        showError('提交失败：' + e.message);
-      }
-    }
-
+    // ============ 页面初始化 ============
     console.log('📝 即将添加DOMContentLoaded监听器...');
-    // 页面加载时获取当前用户信息
     document.addEventListener('DOMContentLoaded', function() {
       console.log('✅ QA页面DOMContentLoaded触发，开始初始化...');
 
-      // 防止重复绑定事件监听器
       if (window.qaEventsInitialized) {
         console.log('事件监听器已绑定，跳过重复绑定');
         return;
       }
       window.qaEventsInitialized = true;
 
-      // 初始化页面
-      updateSectionUI();
-      updateFilterButtons();
+      UIManager.updateSectionUI();
 
-      // 检查URL参数
       const params = new URLSearchParams(window.location.search);
-      if(params.get("action")==="ask" || params.get("action")==="post") showPost(true);
-      else showPost(false);
+      if(params.get("action")==="ask" || params.get("action")==="post") UIManager.showPost(true);
+      else UIManager.showPost(false);
 
-      // 加载数据
-      console.log('准备调用loadAll...');
-      loadAll();
-      console.log('loadAll调用完成');
-      loadCurrentUser();
+      console.log('准备调用DataLoader.loadAll...');
+      DataLoader.loadAll();
+      console.log('DataLoader.loadAll调用完成');
+      APIManager.getCurrentUser();
+
+      // 页面可见性变化时刷新（用户切换回来时立即刷新）
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          console.log('👁️ 页面重新可见，自动刷新...');
+          DataLoader.loadAll();
+        }
+      });
 
       // 绑定事件监听器
-      // 发布内容
+      const answerContent = document.getElementById('answer-content');
+      if (answerContent) {
+        answerContent.addEventListener('input', (e) => {
+          const content = e.target.value.trim();
+          const validationError = Validator.validateAnswer(content);
+          const submitBtn = document.getElementById('submit-answer');
+          const errorDiv = document.getElementById('answer-error');
+
+          if (validationError) {
+            submitBtn.disabled = true;
+            if (errorDiv) {
+              errorDiv.textContent = validationError;
+              errorDiv.style.display = 'block';
+            }
+          } else {
+            submitBtn.disabled = false;
+            if (errorDiv) {
+              errorDiv.style.display = 'none';
+            }
+          }
+        });
+      }
+
       const btnPost = document.getElementById("btn-post");
       if (btnPost) {
-        btnPost.addEventListener("click", async()=>{
-          const title=document.getElementById("post-title-input").value.trim();
-          const content=document.getElementById("post-content").value.trim();
+        btnPost.addEventListener("click", async() => {
+          FormValidator.clearValidation();
 
-          let postData = {title, content, section: currentSection};
+          const title = document.getElementById("post-title-input").value.trim();
+          const content = document.getElementById("post-content").value.trim();
+
+          let postData = {title, content, section: State.currentSection};
           let validationError = null;
 
-          // 根据板块设置类型和参数
-          if (currentSection === 'job') {
+          if (State.currentSection === 'job') {
             postData.type = 'job';
             const taskLimit = parseInt(document.getElementById('task-limit').value);
-            const deadlineHours = parseInt(document.getElementById('deadline-hours').value);
+            const deadlineValue = parseInt(document.getElementById('deadline-value').value);
+            const deadlineUnit = document.getElementById('deadline-unit').value;
+            let deadlineHours;
+
+            if (deadlineUnit === 'minutes') {
+              deadlineHours = deadlineValue / 60.0;
+            } else {
+              deadlineHours = deadlineValue;
+            }
             const rewardAmount = parseFloat(document.getElementById('reward-amount').value);
             const contactInfo = document.getElementById('contact-info').value.trim();
 
@@ -1095,86 +1938,91 @@
             postData.reward = rewardAmount;
             postData.contact_info = contactInfo;
 
-            // 验证输入
-            validationError = validatePostInput(title, content, currentSection, jobData);
+            validationError = Validator.validatePostInput(title, content, State.currentSection, jobData);
           } else {
             postData.type = 'qa';
-            // 验证输入
-            validationError = validatePostInput(title, content, currentSection);
+            // 获取问答悬赏虚拟币
+            const qaRewardCoins = parseInt(document.getElementById('qa-reward-coins').value) || 0;
+            postData.reward_coins = qaRewardCoins;
+            validationError = Validator.validatePostInput(title, content, State.currentSection);
           }
 
-          // 如果验证失败，显示错误
           if (validationError) {
-            return showError(validationError);
+            UIManager.showNotification(validationError, 'error');
+            FormValidator.showValidationErrors(title, content, State.currentSection === 'job' ? {
+              rewardAmount: document.getElementById('reward-amount').value,
+              contactInfo: document.getElementById('contact-info').value.trim()
+            } : null);
+            return;
           }
 
-          // 确认发布并消耗虚拟币
-          const coinCost = calculateCoinCost(currentSection, currentSection === 'job' ? postData : null);
-          const confirmMessage = currentSection === 'job'
+          const coinCost = CONFIG.COIN_COST[State.currentSection];
+          const qaRewardCoins = postData.reward_coins || 0;
+          const confirmMessage = State.currentSection === 'job'
             ? `发布任务将消耗${coinCost}个虚拟币（发布费），悬赏金额为每人${postData.reward}元人民币，确定发布吗？`
-            : `发布将消耗${coinCost}个虚拟币，确定发布吗？`;
+            : qaRewardCoins > 0
+              ? `发布将消耗${coinCost}个虚拟币，设置悬赏${qaRewardCoins}个虚拟币（采纳答案后奖励给回答者），确定发布吗？`
+              : `发布将消耗${coinCost}个虚拟币，确定发布吗？`;
 
           if(!confirm(confirmMessage)) return;
 
           try{
-            const res=await fetch(api.create,{
-              method:"POST",
-              headers:{"Content-Type":"application/json"},
-              body:JSON.stringify(postData)
-            });
-            if(!res.ok) throw new Error(await res.text());
+            const result = await APIManager.createPost(postData);
+            
+            let successMsg = "发布成功！";
+            if (result.reward_coins > 0) {
+              successMsg += ` 悬赏 ${result.reward_coins} 个虚拟币（采纳答案后发放给回答者）`;
+            }
+            UIManager.showNotification(successMsg, 'success');
+            document.getElementById("post-title-input").value = "";
+            document.getElementById("post-content").value = "";
 
-            showSuccess("发布成功！");
-            document.getElementById("post-title-input").value="";
-            document.getElementById("post-content").value="";
-
-            // 触发全局虚拟币更新事件（发布会消耗虚拟币）
             if (typeof window.triggerCoinUpdate === 'function') {
-              window.triggerCoinUpdate({ source: 'qa_publish', section: currentSection });
+              window.triggerCoinUpdate({ source: 'qa_publish', section: State.currentSection });
             }
 
-            // 重置兼职设置
-            if (currentSection === 'job') {
+            if (State.currentSection === 'job') {
               document.getElementById('task-limit').value = '2';
-              document.getElementById('deadline-hours').value = '6';
+              document.getElementById('deadline-value').value = '30';
+              document.getElementById('deadline-unit').value = 'minutes';
               document.getElementById('reward-amount').value = '10';
               document.getElementById('contact-info').value = '';
+            } else {
+              document.getElementById('qa-reward-coins').value = '0';
             }
 
-            loadAll();
-          }catch(e){showError("发布失败："+e.message);}
+            await DataLoader.loadAll();
+          } catch(e) {
+            UIManager.showNotification("发布失败：" + e.message, 'error');
+          }
         });
       }
 
-      // 筛选按钮点击处理
-      document.querySelectorAll('[data-order]').forEach(btn=>{
-        btn.addEventListener("click",()=>{
-          currentOrder = btn.getAttribute("data-order");
-          updateFilterButtons(); // 更新按钮视觉状态
-          loadAll();
+      const togglePostBtn = document.getElementById("toggle-post");
+      if (togglePostBtn) {
+        togglePostBtn.addEventListener("click", () => {
+          const postBox = document.getElementById("post-box");
+          const isVisible = postBox.style.display !== "none";
+          UIManager.showPost(!isVisible);
+        });
+      }
+
+      document.querySelectorAll('[data-order]').forEach(btn => {
+        btn.addEventListener("click", () => {
+          State.updateOrder(btn.getAttribute("data-order"));
+          UIManager.updateSectionUI();
+          DataLoader.loadAll();
         });
       });
 
-      // 板块切换
       document.querySelectorAll('input[name="section"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
-          currentSection = e.target.id === 'job-section' ? 'job' : 'qa';
-
-          // 检查当前排序选项是否在新板块中有效
-          if (currentSection === 'job' && currentOrder === 'my_answers') {
-            currentOrder = 'latest'; // 重置为默认排序
-          }
-          if (currentSection === 'qa' && currentOrder === 'my_tasks') {
-            currentOrder = 'latest'; // 重置为默认排序
-          }
-
-          updateSectionUI();
-          loadAll();
+          State.updateSection(e.target.id === 'job-section' ? 'job' : 'qa');
+          UIManager.updateSectionUI();
+          DataLoader.loadAll();
         });
       });
-
     });
   </script>
 </body>
 </html>
-

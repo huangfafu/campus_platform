@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <!-- 背景 -->
+  <rect width="1200" height="800" fill="#e8f5e9"/>
+  
+  <!-- 校园边界 -->
+  <rect x="50" y="50" width="1100" height="700" fill="#c8e6c9" stroke="#4caf50" stroke-width="3" rx="10"/>
+  
+  <!-- 主干道 -->
+  <path d="M 50 400 L 1150 400" stroke="#9e9e9e" stroke-width="40" fill="none"/>
+  <path d="M 600 50 L 600 750" stroke="#9e9e9e" stroke-width="40" fill="none"/>
+  
+  <!-- 道路标线 -->
+  <path d="M 50 400 L 1150 400" stroke="#fff" stroke-width="2" stroke-dasharray="20,20" fill="none"/>
+  <path d="M 600 50 L 600 750" stroke="#fff" stroke-width="2" stroke-dasharray="20,20" fill="none"/>
+  
+  <!-- 教学楼区域 -->
+  <g id="teaching-buildings">
+    <!-- 教学楼1 -->
+    <rect x="150" y="150" width="200" height="150" fill="#ff9800" stroke="#e65100" stroke-width="2" rx="5"/>
+    <text x="250" y="235" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">教学楼A</text>
+  
+    <!-- 教学楼2 -->
+    <rect x="400" y="150" width="150" height="150" fill="#ff9800" stroke="#e65100" stroke-width="2" rx="5"/>
+    <text x="475" y="235" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">教学楼B</text>
+  
+    <!-- 图书馆 -->
+    <rect x="700" y="150" width="250" height="180" fill="#2196f3" stroke="#0d47a1" stroke-width="2" rx="5"/>
+    <text x="825" y="250" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold">图书馆</text>
+  </g>
+  
+  <!-- 宿舍区域 -->
+  <g id="dormitory-area">
+    <!-- 宿舍楼1 -->
+    <rect x="150" y="500" width="150" height="200" fill="#9c27b0" stroke="#4a148c" stroke-width="2" rx="5"/>
+    <text x="225" y="610" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold">宿舍1</text>
+  
+    <!-- 宿舍楼2 -->
+    <rect x="350" y="500" width="150" height="200" fill="#9c27b0" stroke="#4a148c" stroke-width="2" rx="5"/>
+    <text x="425" y="610" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold">宿舍2</text>
+  </g>
+  
+  <!-- 运动场 -->
+  <g id="sports-area">
+    <!-- 操场 -->
+    <ellipse cx="850" cy="600" rx="200" ry="120" fill="#8bc34a" stroke="#558b2f" stroke-width="2"/>
+    <text x="850" y="610" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">运动场</text>
+    
+    <!-- 跑道 -->
+    <ellipse cx="850" cy="600" rx="180" ry="100" fill="none" stroke="#d84315" stroke-width="3"/>
+  </g>
+  
+  <!-- 食堂 -->
+  <rect x="700" y="450" width="180" height="120" fill="#f44336" stroke="#b71c1c" stroke-width="2" rx="5"/>
+  <text x="790" y="520" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">食堂</text>
+  
+  <!-- 绿化区域（可种植区域示例） -->
+  <g id="green-areas">
+    <!-- 中心花园 -->
+    <circle cx="600" cy="400" r="80" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>
+    <text x="600" y="410" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">中心花园</text>
+  
+    <!-- 小树林 -->
+    <circle cx="200" cy="400" r="40" fill="#4caf50" stroke="#1b5e20" stroke-width="2"/>
+    <circle cx="240" cy="380" r="35" fill="#4caf50" stroke="#1b5e20" stroke-width="2"/>
+    <circle cx="230" cy="430" r="38" fill="#4caf50" stroke="#1b5e20" stroke-width="2"/>
+    
+    <!-- 绿化带 -->
+    <rect x="550" y="100" width="100" height="30" fill="#81c784" stroke="#388e3c" stroke-width="1" rx="15"/>
+    <rect x="100" y="350" width="30" height="100" fill="#81c784" stroke="#388e3c" stroke-width="1" rx="15"/>
+  </g>
+  
+  <!-- 停车场 -->
+  <rect x="1000" y="500" width="120" height="180" fill="#607d8b" stroke="#37474f" stroke-width="2" rx="5"/>
+  <text x="1060" y="600" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">停车场</text>
+  
+  <!-- 校门 -->
+  <g id="gate">
+    <rect x="580" y="30" width="40" height="40" fill="#795548" stroke="#3e2723" stroke-width="2"/>
+    <text x="600" y="20" text-anchor="middle" fill="#333" font-size="16" font-weight="bold">校门</text>
+  </g>
+  
+  <!-- 图例 -->
+  <g id="legend" transform="translate(1000, 100)">
+    <rect x="0" y="0" width="150" height="200" fill="#fff" stroke="#ccc" stroke-width="1" rx="5" opacity="0.9"/>
+    <text x="75" y="25" text-anchor="middle" font-size="14" font-weight="bold">图例</text>
+  
+    <rect x="10" y="40" width="20" height="20" fill="#ff9800"/>
+    <text x="40" y="55" font-size="12">教学楼</text>
+    
+    <rect x="10" y="70" width="20" height="20" fill="#2196f3"/>
+    <text x="40" y="85" font-size="12">图书馆</text>
+    
+    <rect x="10" y="100" width="20" height="20" fill="#9c27b0"/>
+    <text x="40" y="115" font-size="12">宿舍</text>
+    
+    <rect x="10" y="130" width="20" height="20" fill="#f44336"/>
+    <text x="40" y="145" font-size="12">食堂</text>
+    
+    <rect x="10" y="160" width="20" height="20" fill="#66bb6a"/>
+    <text x="40" y="175" font-size="12">绿化区</text>
+  </g>
+  
+  <!-- 指南针 -->
+  <g id="compass" transform="translate(100, 100)">
+    <circle cx="0" cy="0" r="30" fill="#fff" stroke="#333" stroke-width="2" opacity="0.9"/>
+    <path d="M 0 -25 L 5 0 L 0 25 L -5 0 Z" fill="#f44336"/>
+    <text x="0" y="-35" text-anchor="middle" font-size="12" font-weight="bold">N</text>
+  </g>
+</svg>

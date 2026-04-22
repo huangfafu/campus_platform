@@ -17,6 +17,16 @@
     .user-info:hover{background-color: rgba(0,123,255,0.05); border-radius: 8px; padding: 4px;}
     .user-menu{position:absolute;top:100%;left:0;background:white;border:1px solid #ddd;border-radius:6px;padding:8px;z-index:10;min-width:80px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
     .follow-btn{visibility: visible !important;}
+    .post-image{max-width:100%;max-height:400px;object-fit:contain;border-radius:8px;margin-top:10px;cursor:pointer;transition:transform 0.2s;}
+    .post-image:hover{transform:scale(1.02);}
+    .image-modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;}
+    .image-modal img{max-width:90%;max-height:90%;object-fit:contain;}
+    .upload-area{border:2px dashed #dee2e6;border-radius:8px;padding:15px;text-align:center;cursor:pointer;transition:all 0.3s;margin-top:10px;}
+    .upload-area:hover{border-color:#0d6efd;background:#f8f9fa;}
+    .upload-area.dragover{border-color:#0d6efd;background:#e3f2fd;}
+    .image-preview{margin-top:10px;position:relative;display:inline-block;}
+    .image-preview img{max-width:150px;max-height:150px;border-radius:8px;}
+    .image-preview .remove-btn{position:absolute;top:-8px;right:-8px;background:#dc3545;color:white;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;}
   </style>
 </head>
 <body>
@@ -32,8 +42,6 @@
               <button type="button" id="scope-following" class="btn btn-outline-secondary">我关注的</button>
               <button type="button" id="scope-campus" class="btn btn-outline-secondary active">校园同学</button>
             </div>
-            <button type="button" id="debug-follow-btn" class="btn btn-outline-warning btn-sm ms-2" onclick="updateFollowButtons()" title="调试关注按钮">🔄</button>
-            <button type="button" id="debug-show-all-btn" class="btn btn-outline-info btn-sm ms-1" onclick="debugShowAllMenus()" title="显示所有菜单">👁️</button>
           </div>
           <button id="toggle-post" class="btn btn-outline-primary btn-sm">我要发布动态</button>
         </div>
@@ -42,7 +50,20 @@
           <div class="card-body">
             <h5 class="card-title mb-3"><i class="fa-solid fa-pen-to-square me-2"></i>发布动态</h5>
             <textarea id="post-content" class="form-control mb-2" rows="3" placeholder="分享你在校园的所见所想..."></textarea>
-            <div class="d-flex justify-content-between">
+            
+            <!-- 图片上传区域 -->
+            <div class="upload-area" id="upload-area">
+              <i class="fas fa-image fa-2x text-muted mb-2"></i>
+              <div>点击或拖拽上传图片（可选）</div>
+              <small class="text-muted">支持 JPG、PNG 格式，最大 5MB</small>
+              <input id="post-image" type="file" accept="image/*" style="display:none;">
+            </div>
+            <div id="image-preview" class="image-preview" style="display:none;">
+              <img id="preview-img" alt="预览图片">
+              <button class="remove-btn" id="remove-image" title="删除图片">×</button>
+            </div>
+            
+            <div class="d-flex justify-content-between mt-3">
               <div>
                 <span class="badge bg-light text-muted me-1">#日常</span>
                 <span class="badge bg-light text-muted me-1">#学习</span>
@@ -75,8 +96,29 @@
   </div>
 
   <script>
+    // 调试日志函数（只在开发模式下输出）
+    // 这些函数已在 nav.html 中定义为 window.window.debugLog，这里仅在未定义时添加
+    if (typeof window.window.debugLog !== 'function') {
+      window.DEBUG_MODE = false;
+      window.window.debugLog = (...args) => {
+        if (window.DEBUG_MODE) console.log(...args);
+      };
+    }
+    
+    if (typeof window.debugWarn !== 'function') {
+      window.debugWarn = (...args) => {
+        if (window.DEBUG_MODE) console.warn(...args);
+      };
+    }
+    
+    if (typeof window.debugError !== 'function') {
+      window.debugError = (...args) => {
+        if (window.DEBUG_MODE) console.error(...args);
+      };
+    }
+
     const api = {
-      list: "/api/feed/",              // 支持 ?scope=campus|following
+      list: "/api/feed/",
       create: "/api/feed/create/",
       hotTags: "/api/feed/tags/hot/",
       rank: "/api/feed/rank/",
@@ -91,25 +133,41 @@
     let sensitiveWords = [];
 
     const renderPosts = (list=[]) => {
-      console.log('🎨 renderPosts called with', list.length, 'posts');
-
+      window.debugLog('🎨 renderPosts called with', list.length, 'posts');
+      
       const box = document.getElementById("post-list");
       if(!list.length){
-        console.log('No posts to render');
         box.innerHTML='<div class="text-muted small">暂无动态</div>';
         return;
       }
 
-      console.log('Rendering posts, first post:', list[0]);
+      // 调试：检查第一条动态的点赞状态
+      if (list.length > 0) {
+        window.debugLog('🎨 First post user_liked:', list[0].user_liked);
+      }
 
-      box.innerHTML = list.map(p=>`
+      box.innerHTML = list.map(p=>{
+        // 根据用户点赞状态设置按钮样式和data-liked属性
+        const likeButtonClass = p.user_liked 
+          ? 'btn btn-sm me-1' 
+          : 'btn btn-sm btn-outline-primary me-1';
+        const likeButtonStyle = p.user_liked 
+          ? 'background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none;' 
+          : '';
+        
+        // 确保 data-liked 属性正确设置
+        const dataLiked = p.user_liked ? 'true' : 'false';
+        
+        window.debugLog(`🎨 Post ${p.id}: user_liked=${p.user_liked}, dataLiked=${dataLiked}, class=${likeButtonClass}`);
+        
+        return `
         <div class="card post-card" data-post-id="${p.id}">
           <div class="card-body">
             <div class="d-flex align-items-center justify-content-between mb-2">
-              <div class="d-flex align-items-center user-info" data-user-id="${p.author_id}" onclick="console.log('Avatar clicked for user:', ${p.author_id}); showUserMenu(${p.author_id}, '${p.author}', this)">
+              <div class="d-flex align-items-center user-info" data-user-id="${p.author_id}" onclick="showUserMenu(${p.author_id}, '${p.author}', this)">
                 <img src="${p.avatar || 'https://via.placeholder.com/42x42/e9ecef/6c757d?text=' + p.author.charAt(0)}" class="user-avatar" alt="${p.author}的头像">
                 <div>
-                  <div>${p.author}</div>
+                  <div>${p.author}${p.is_top ? ' <span class="badge bg-warning text-dark">置顶</span>' : ''}</div>
                   <small class="text-muted">${p.time}</small>
                 </div>
                 <div class="user-menu ms-2" style="display: none;">
@@ -118,12 +176,13 @@
               </div>
             </div>
             <p>${p.content}</p>
+            ${p.image_url ? `<img src="${p.image_url}" class="post-image" alt="动态图片" onclick="showImageModal('${p.image_url}')" onerror="this.style.display='none'">` : ''}
             <div class="d-flex justify-content-between">
               <div>
                 ${(p.tags||[]).map(t=>`<span class="badge bg-light text-muted me-1 tag">#${t}</span>`).join("")}
               </div>
               <div>
-                <button class="btn btn-sm btn-outline-primary me-1" onclick="handleLike(${p.id}, this)">👍 <span class="post-likes">${p.likes}</span></button>
+                <button class="${likeButtonClass}" style="${likeButtonStyle}" onclick="handleLike(${p.id}, this)" data-liked="${dataLiked}">👍 <span class="post-likes">${p.likes}</span></button>
                 <button class="btn btn-sm btn-outline-secondary" onclick="toggleComments(${p.id}, this)">💬 <span class="post-comments">${p.comments}</span></button>
               </div>
             </div>
@@ -141,7 +200,10 @@
               </div>
             </div>
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
+      
+      window.debugLog('✅ renderPosts completed');
     };
 
     let currentScope = "campus"; // campus: 校园同学；following: 我关注的
@@ -155,7 +217,7 @@
           sensitiveWords = data.words || [];
         }
       } catch(e) {
-        console.warn('加载敏感词失败:', e);
+        debugWarn('加载敏感词失败:', e);
       }
     }
 
@@ -172,86 +234,43 @@
     }
 
     async function loadAll(){
+      window.debugLog('📥 loadAll called, currentScope:', currentScope);
       try{
+        // 添加时间戳防止缓存
+        const timestamp = new Date().getTime();
         const [postRes,tagRes,rankRes]=await Promise.all([
-          fetch(api.list + `?scope=${currentScope}`, {credentials: 'same-origin'}),
-          fetch(api.hotTags, {credentials: 'same-origin'}),
-          fetch(api.rank, {credentials: 'same-origin'})
+          fetch(api.list + `?scope=${currentScope}&_t=${timestamp}`, {
+            credentials: 'same-origin',
+            cache: 'no-store'  // 强制不使用缓存
+          }),
+          fetch(api.hotTags + `?_t=${timestamp}`, {credentials: 'same-origin', cache: 'no-store'}),
+          fetch(api.rank + `?_t=${timestamp}`, {credentials: 'same-origin', cache: 'no-store'})
         ]);
         const posts=await postRes.json().catch(()=>[]);
-        console.log('=== DATA LOADING DEBUG ===');
-        console.log('Posts API response:', posts);
-        console.log('Posts type:', typeof posts);
-        console.log('Posts is array:', Array.isArray(posts));
-        console.log('Posts length:', posts ? posts.length : 'N/A');
-
-        if (posts && posts.length > 0) {
-          console.log('First post:', posts[0]);
-          console.log('First post has author_id:', 'author_id' in posts[0]);
-          console.log('First post is_own_post:', posts[0].is_own_post);
-        } else {
-          console.log('No posts data!');
-        }
-
         const tags=await tagRes.json().catch(()=>[]);
         const ranks=await rankRes.json().catch(()=>[]);
 
-        console.log('About to call renderPosts...');
-        try {
-          renderPosts(posts);
-          console.log('renderPosts completed successfully');
-        } catch (error) {
-          console.error('renderPosts failed:', error);
-          return; // 如果渲染失败，不继续执行
+        window.debugLog('📥 Loaded', posts.length, 'posts for scope:', currentScope);
+        if (posts.length > 0) {
+          window.debugLog('📥 First post:', posts[0]);
         }
 
-        try {
-          document.getElementById("hot-tags").innerHTML=tags.map(t=>`<span class="badge bg-light text-muted me-1">#${t}</span>`).join("")||'<span class="text-muted small">暂无</span>';
-          document.getElementById("rank-list").innerHTML=ranks.map(r=>`<li class="list-group-item d-flex justify-content-between align-items-center">${r.name}<span class="badge bg-primary rounded-pill">${r.score}</span></li>`).join("")||'<li class="list-group-item text-muted small">暂无</li>';
-          console.log('Tags and ranks rendered');
-        } catch (error) {
-          console.error('Tags/ranks rendering failed:', error);
-        }
+        renderPosts(posts);
+        
+        document.getElementById("hot-tags").innerHTML=tags.map(t=>`<span class="badge bg-light text-muted me-1">#${t}</span>`).join("")||'<span class="text-muted small">暂无</span>';
+        document.getElementById("rank-list").innerHTML=ranks.map(r=>`<li class="list-group-item d-flex justify-content-between align-items-center">${r.name}<span class="badge bg-primary rounded-pill">${r.score}</span></li>`).join("")||'<li class="list-group-item text-muted small">暂无</li>';
 
-        // 更新关注按钮状态
-        console.log('About to call updateFollowButtons...');
-        try {
-          await updateFollowButtons();
-          console.log('updateFollowButtons completed');
-
-          // 额外检查：确保所有动态都有正确的user-menu结构
-          setTimeout(() => {
-            console.log('=== Post-load verification ===');
-            const postCards = document.querySelectorAll('.post-card');
-            console.log('Found post cards:', postCards.length);
-
-            postCards.forEach((card, index) => {
-              const userInfo = card.querySelector('.user-info');
-              const userMenu = card.querySelector('.user-menu');
-              const followBtn = card.querySelector('.follow-btn');
-
-              console.log(`Post ${index + 1}: userInfo=${!!userInfo}, userMenu=${!!userMenu}, followBtn=${!!followBtn}`);
-
-              if (userMenu && followBtn) {
-                console.log(`  - Follow button text: "${followBtn.querySelector('.follow-status')?.textContent || 'N/A'}"`);
-              }
-            });
-          }, 500);
-
-          // 验证关注按钮是否正确更新
-          setTimeout(() => {
-            const followBtns = document.querySelectorAll('.follow-btn');
-            console.log('After updateFollowButtons, found buttons:', followBtns.length);
-            followBtns.forEach((btn, index) => {
-              const status = btn.querySelector('.follow-status');
-              console.log(`Button ${index}: disabled=${btn.disabled}, status="${status ? status.textContent : 'no status'}"`);
-            });
-          }, 1000);
-
-        } catch (error) {
-          console.error('updateFollowButtons failed:', error);
-        }
-      }catch(e){console.warn(e);}
+        // 等待DOM渲染完成后再更新关注按钮
+        window.debugLog('📥 Waiting for DOM to render...');
+        await new Promise(resolve => setTimeout(resolve, 50)); // 等待50ms
+        
+        window.debugLog('📥 Calling updateFollowButtons...');
+        await updateFollowButtons();
+        window.debugLog('✅ loadAll completed');
+      }catch(e){
+        debugError('❌ loadAll failed:', e);
+        debugWarn('加载数据失败:', e);
+      }
     }
 
     document.getElementById("btn-post").addEventListener("click",async()=>{
@@ -274,7 +293,22 @@
       }
 
       try{
-        const res=await fetch(api.create,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({content})});
+        // 使用FormData支持图片上传
+        const formData = new FormData();
+        formData.append('content', content);
+        
+        // 添加图片（如果有）
+        const imageInput = document.getElementById('post-image');
+        if (imageInput && imageInput.files && imageInput.files.length > 0) {
+          formData.append('image', imageInput.files[0]);
+        }
+
+        const res=await fetch(api.create,{
+          method:"POST",
+          credentials:"same-origin",
+          body:formData  // 使用FormData而不是JSON
+        });
+        
         const resultText = await res.text();
         if(!res.ok) {
           let msg;
@@ -285,11 +319,27 @@
         try {
           const data = JSON.parse(resultText);
           if (data.post) {
-            // prepend to current list
+            // prepend to current list（单条完整卡片，与 renderPosts 一致，避免重复内容）
+            const p = data.post;
+            const likeBtnClass = p.user_liked ? 'btn btn-sm me-1' : 'btn btn-sm btn-outline-primary me-1';
+            const likeBtnStyle = p.user_liked ? 'background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none;' : '';
+            const dataLiked = p.user_liked ? 'true' : 'false';
+            const avatarSrc = p.avatar || ('https://via.placeholder.com/42x42/e9ecef/6c757d?text=' + (p.author || '').charAt(0));
+            const imageHtml = p.image_url ? '<img src="' + p.image_url + '" class="post-image" alt="动态图片" onclick="showImageModal(\'' + p.image_url + '\')" onerror="this.style.display=\'none\'">' : '';
+            const tagsHtml = (p.tags && p.tags.length) ? p.tags.map(function(t){ return '<span class="badge bg-light text-muted me-1 tag">#' + t + '</span>'; }).join('') : '';
+            const esc = function(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+            const html = '<div class="card post-card" data-post-id="' + p.id + '"><div class="card-body"><div class="d-flex align-items-center justify-content-between mb-2"><div class="d-flex align-items-center user-info" data-user-id="' + p.author_id + '" onclick="showUserMenu(' + p.author_id + ', \'' + (p.author || '').replace(/'/g, "\\'") + '\', this)"><img src="' + avatarSrc + '" class="user-avatar" alt="' + esc(p.author) + '的头像"><div><div>' + esc(p.author) + '</div><small class="text-muted">' + (p.time || '') + '</small></div><div class="user-menu ms-2" style="display: none;">' + (p.is_own_post ? '<small class="text-muted ms-1">(自己)</small>' : '<button class="btn btn-sm btn-outline-info follow-btn" onclick="toggleFollow(' + p.author_id + ', this); event.stopPropagation();" data-user-id="' + p.author_id + '" data-username="' + esc(p.author) + '"><span class="follow-status">关注</span></button>') + '</div></div></div><p>' + esc(p.content) + '</p>' + imageHtml + '<div class="d-flex justify-content-between"><div>' + tagsHtml + '</div><div><button class="' + likeBtnClass + '" style="' + likeBtnStyle + '" onclick="handleLike(' + p.id + ', this)" data-liked="' + dataLiked + '">👍 <span class="post-likes">' + (p.likes != null ? p.likes : 0) + '</span></button><button class="btn btn-sm btn-outline-secondary" onclick="toggleComments(' + p.id + ', this)">💬 <span class="post-comments">' + (p.comments != null ? p.comments : 0) + '</span></button></div></div><div class="comments-section mt-3" id="comments-' + p.id + '" style="display: none;"><hr><div class="comments-list" id="comments-list-' + p.id + '"></div><div class="add-comment mt-3"><div class="input-group"><textarea class="form-control comment-input" id="comment-input-' + p.id + '" rows="2" placeholder="写下你的评论..." maxlength="500"></textarea><button class="btn btn-primary" onclick="submitComment(' + p.id + ')">发表</button></div><small class="text-muted mt-1 d-block"><span id="char-count-' + p.id + '">0</span>/500</small></div></div></div></div>';
             const current = document.getElementById('post-list');
-            const html = `<div class="card post-card" data-post-id="${data.post.id}"><div class="card-body"><div class="d-flex align-items-center justify-content-between mb-2"><div class="d-flex align-items-center user-info" data-user-id="${data.post.author_id}" onclick="console.log('Avatar clicked for user:', ${data.post.author_id}); showUserMenu(${data.post.author_id}, '${data.post.author}', this)"><img src="${data.post.avatar || 'https://via.placeholder.com/42x42/e9ecef/6c757d?text=' + '${data.post.author}'.charAt(0)}" class="user-avatar" alt="${data.post.author}的头像"><div><div>${data.post.author}</div><small class="text-muted">${data.post.time}</small></div><div class="user-menu ms-2" style="display: none;">${data.post.is_own_post ? '<small class="text-muted ms-1">(自己)</small>' : '<button class="btn btn-sm btn-outline-info follow-btn" onclick="toggleFollow(' + data.post.author_id + ', this); event.stopPropagation();" data-user-id="' + data.post.author_id + '" data-username="' + data.post.author + '"><span class="follow-status">关注</span></button>'}</div></div></div><p>${data.post.content}</p><div class="d-flex justify-content-between"><div></div><div><button class="btn btn-sm btn-outline-primary me-1" onclick="handleLike(${data.post.id}, this)">👍 <span class="post-likes">${data.post.likes}</span></button><button class="btn btn-sm btn-outline-secondary" onclick="toggleComments(${data.post.id}, this)">💬 <span class="post-comments">${data.post.comments}</span></button></div></div><!-- 评论区域 --><div class="comments-section mt-3" id="comments-${data.post.id}" style="display: none;"><hr><div class="comments-list" id="comments-list-${data.post.id}"></div><!-- 添加评论 --><div class="add-comment mt-3"><div class="input-group"><textarea class="form-control comment-input" id="comment-input-${data.post.id}" rows="2" placeholder="写下你的评论..." maxlength="500"></textarea><button class="btn btn-primary" onclick="submitComment(${data.post.id})"
-            current.insertAdjacentHTML('afterbegin', html);<small class="text-muted ms-1">(自己)</small>' : ''}</div></div></div><p>${data.post.content}</p><div class="d-flex justify-content-between"><div></div><div><button class="btn btn-sm btn-outline-primary me-1" onclick="handleLike(${data.post.id}, this)">👍 <span class="post-likes">${data.post.likes}</span></button><button class="btn btn-sm btn-outline-secondary" onclick="toggleComments(${data.post.id}, this)">💬 <span class="post-comments">${data.post.comments}</span></button></div></div><!-- 评论区域 --><div class="comments-section mt-3" id="comments-${data.post.id}" style="display: none;"><hr><div class="comments-list" id="comments-list-${data.post.id}"></div><!-- 添加评论 --><div class="add-comment mt-3"><div class="input-group"><textarea class="form-control comment-input" id="comment-input-${data.post.id}" rows="2" placeholder="写下你的评论..." maxlength="500"></textarea><button class="btn btn-primary" onclick="submitComment(${data.post.id})">发表</button></div><small class="text-muted mt-1 d-block"><span id="char-count-${data.post.id}">0</span>/500</small></div></div></div></div>`;
             current.insertAdjacentHTML('afterbegin', html);
+
+            // 发布成功后清空表单：内容、图片
+            document.getElementById('post-content').value = '';
+            var imgInput = document.getElementById('post-image');
+            var imgPreview = document.getElementById('image-preview');
+            var previewImg = document.getElementById('preview-img');
+            if (imgInput) imgInput.value = '';
+            if (imgPreview) imgPreview.style.display = 'none';
+            if (previewImg) previewImg.src = '';
 
             // 为新添加的评论输入框绑定字符计数事件
             const newTextarea = document.getElementById(`comment-input-${data.post.id}`);
@@ -302,10 +352,41 @@
 
             // 触发全局虚拟币更新事件（发布动态可能消耗虚拟币）
             if (typeof window.triggerCoinUpdate === 'function') {
-              window.triggerCoinUpdate({ source: 'post_publish', postId: data.post.id });
+              // 如果后端返回了当前虚拟币数量，传入更新
+              const coinInfo = p.coin !== undefined ? { coin: p.coin } : {};
+              window.triggerCoinUpdate({ source: 'post_publish', postId: data.post.id, ...coinInfo });
             }
+            
+            // 直接更新导航栏的虚拟币显示（如果后端返回了coin值）
+            if (p.coin !== undefined) {
+              const navCoinEl = document.getElementById("nav-coin");
+              if (navCoinEl) {
+                navCoinEl.textContent = p.coin;
+                window.debugLog('✅ Directly updated nav-coin to:', p.coin);
+              }
+              // 同时触发全局事件，确保其他组件也能收到更新
+              if (typeof window.triggerCoinUpdate === 'function') {
+                window.triggerCoinUpdate({ coin: p.coin, source: 'direct_update' });
+              }
+            }
+            
+            if (typeof showToast === 'function') { 
+              // 显示发布成功消息，根据是否是第一条决定消息内容
+              // p.is_first=true 表示今天第一条（免费），p.is_first=false 表示扣费
+              let msg = p.is_first ? '发布成功（今日第一条，免费）' : '发布成功，扣除5虚拟币';
+              showToast(msg, 'success'); 
+            }
+            
+            // 发布成功后刷新活跃榜
+            loadAll();
           } else {
             document.getElementById("post-content").value="";
+            
+            // 清空图片
+            const imageInput = document.getElementById('post-image');
+            const imagePreview = document.getElementById('image-preview');
+            if (imageInput) imageInput.value = '';
+            if (imagePreview) imagePreview.style.display = 'none';
 
             // 触发全局虚拟币更新事件（发布动态可能消耗虚拟币）
             if (typeof window.triggerCoinUpdate === 'function') {
@@ -316,6 +397,12 @@
           }
         } catch(e){
           document.getElementById("post-content").value="";
+          
+          // 清空图片
+          const imageInput = document.getElementById('post-image');
+          const imagePreview = document.getElementById('image-preview');
+          if (imageInput) imageInput.value = '';
+          if (imagePreview) imagePreview.style.display = 'none';
 
           // 触发全局虚拟币更新事件（发布动态可能消耗虚拟币）
           if (typeof window.triggerCoinUpdate === 'function') {
@@ -327,49 +414,15 @@
       }catch(e){alert("发布失败："+e.message);}
     });
 
-    // 简化的事件绑定 - 直接在页面底部执行
-    console.log('Dynamic circle script executing...');
-
-    // 立即测试关注功能
-    setTimeout(function() {
-        console.log('=== Testing follow functionality ===');
-        const testUserInfo = document.querySelector('.user-info');
-        if (testUserInfo) {
-            console.log('Found user-info element:', testUserInfo);
-            const testMenu = testUserInfo.querySelector('.user-menu');
-            console.log('Found user-menu element:', testMenu);
-            console.log('Menu display style:', testMenu ? testMenu.style.display : 'null');
-        } else {
-            console.log('No user-info elements found');
-        }
-    }, 1000);
-
-    // 检查关键函数是否存在
-    console.log('Checking key functions:');
-    console.log('toggleComments function:', typeof toggleComments);
-    console.log('loadComments function:', typeof loadComments);
-    console.log('renderComments function:', typeof renderComments);
-    console.log('submitComment function:', typeof submitComment);
-
-    // 获取DOM元素
+    // 页面初始化
     const postBox = document.getElementById("post-box");
     const toggleBtn = document.getElementById("toggle-post");
     const btnFollowing = document.getElementById("scope-following");
     const btnCampus = document.getElementById("scope-campus");
 
-    console.log('Elements found:', {
-      postBox: !!postBox,
-      toggleBtn: !!toggleBtn,
-      btnFollowing: !!btnFollowing,
-      btnCampus: !!btnCampus
-    });
-
     if (postBox && toggleBtn) {
-      console.log('Binding toggle button event');
-
       // 发布框切换函数
       function showPostBox(show) {
-        console.log('showPostBox called with:', show);
         postBox.style.display = show ? "block" : "none";
         toggleBtn.textContent = show ? "收起发布" : "我要发布动态";
         if(show) postBox.scrollIntoView({behavior:"smooth", block:"start"});
@@ -377,17 +430,11 @@
 
       // 绑定发布按钮事件
       toggleBtn.onclick = function(e) {
-        console.log('Toggle button clicked!');
         if (e) e.preventDefault();
         const isOpen = postBox.style.display !== "none";
-        console.log('Current state - isOpen:', isOpen, 'display:', postBox.style.display);
         showPostBox(!isOpen);
         return false;
       };
-
-      console.log('Toggle button event bound');
-    } else {
-      console.error('Cannot bind toggle button - elements not found');
     }
 
     // 绑定其他按钮事件
@@ -422,13 +469,10 @@
       if (toggleBtn) toggleBtn.textContent = "收起发布";
     }
 
-    console.log('Basic event binding completed');
-
     // 字符计数功能
     function updateCharCount(textarea, counterId) {
       const count = textarea.value.length;
       document.getElementById(counterId).textContent = count;
-      // 字符数接近上限时改变颜色
       const counter = document.getElementById(counterId);
       if (count > 450) {
         counter.className = 'text-danger';
@@ -441,58 +485,53 @@
 
     // 异步加载数据
     setTimeout(async () => {
-      console.log('Starting async data loading');
       try {
         await loadSensitiveWords();
-        console.log('Sensitive words loaded');
         await loadAll();
-        console.log('Page data loaded');
 
         // 绑定评论输入框的字符计数
         document.addEventListener('input', function(e) {
           if (e.target.classList.contains('comment-input')) {
-            const postId = e.target.id.split('-')[2]; // comment-input-{postId}
+            const postId = e.target.id.split('-')[2];
             updateCharCount(e.target, `char-count-${postId}`);
           }
         });
-        console.log('Character count event listener bound');
-
       } catch (error) {
-        console.error('Data loading error:', error);
+        debugError('数据加载错误:', error);
         await loadAll();
       }
-
-      // 检查关注功能是否正确初始化
-      console.log('Checking follow functionality...');
-      console.log('showUserMenu function:', typeof showUserMenu);
-      console.log('toggleFollow function:', typeof toggleFollow);
-      console.log('updateFollowButtons function:', typeof updateFollowButtons);
-      console.log('Follow API endpoints:', api.follow, api.unfollow, api.followStatus);
-
-      const followBtns = document.querySelectorAll('.follow-btn');
-      console.log('Found follow buttons on page:', followBtns.length);
-
-      console.log('=== Dynamic circle initialization complete ===');
     }, 100);
 
     // 点赞处理
     async function handleLike(postId, btn) {
+      window.debugLog('❤️ handleLike called for post:', postId);
+      window.debugLog('❤️ Current data-liked:', btn.getAttribute('data-liked'));
+      
       try {
         const res = await fetch(`/api/feed/${postId}/like/`, {method: 'POST', credentials: 'same-origin'});
         const data = await res.json();
+        window.debugLog('❤️ Like API response:', data);
+        
         if (res.ok) {
           const span = btn.querySelector('.post-likes');
           if (span) span.textContent = data.likes;
 
+          // 更新按钮的data-liked属性
+          const isLiked = data.action === 'like';
+          btn.setAttribute('data-liked', isLiked);
+          window.debugLog('❤️ Updated data-liked to:', isLiked);
+
           // 根据操作类型更新按钮样式
           if (data.action === 'like') {
             // 点赞成功 - 红色按钮
+            window.debugLog('❤️ Setting button to RED (liked)');
             btn.className = 'btn btn-sm me-1';
             btn.style.background = 'linear-gradient(135deg, #dc3545 0%, #c82333 100%)';
             btn.style.color = 'white';
             btn.style.border = 'none';
           } else if (data.action === 'unlike') {
             // 取消点赞 - 蓝色按钮
+            window.debugLog('❤️ Setting button to BLUE (unliked)');
             btn.className = 'btn btn-sm btn-outline-primary me-1';
             btn.style.background = '';
             btn.style.color = '';
@@ -500,103 +539,76 @@
           }
 
           // 显示操作结果消息
-          const messageDiv = document.createElement('div');
-          messageDiv.className = 'alert alert-success alert-dismissible fade show position-fixed';
-          messageDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-          messageDiv.innerHTML = `
-            <i class="fas fa-heart me-2"></i>${data.message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          `;
-          document.body.appendChild(messageDiv);
-
-          // 3秒后自动移除消息
-          setTimeout(() => {
-            if (messageDiv.parentNode) {
-              messageDiv.remove();
-            }
-          }, 3000);
-
+          showToast(data.message, 'success');
         } else {
+          debugError('❌ Like API failed:', data.message);
           alert(data.message || '操作失败');
         }
-      } catch (e) { alert('操作失败：' + e.message); }
+      } catch (e) {
+        debugError('❌ Error in handleLike:', e);
+        alert('操作失败：' + e.message);
+      }
     }
 
     // 展开/收起评论
     async function toggleComments(postId, btn) {
-      console.log('toggleComments called with postId:', postId);
-      console.log('Button element:', btn);
-
       const commentsSection = document.getElementById(`comments-${postId}`);
-      console.log('Comments section element:', commentsSection);
-
-      if (!commentsSection) {
-        console.error('Comments section not found for postId:', postId);
-        return;
-      }
+      if (!commentsSection) return;
 
       const isVisible = commentsSection.style.display !== 'none';
-      console.log('Is currently visible:', isVisible);
 
       if (isVisible) {
-        // 收起评论
-        console.log('Collapsing comments');
         commentsSection.style.display = 'none';
         btn.innerHTML = `💬 <span class="post-comments">${btn.querySelector('.post-comments').textContent}</span>`;
       } else {
-        // 展开评论
-        console.log('Expanding comments');
         commentsSection.style.display = 'block';
         btn.innerHTML = `🔽 <span class="post-comments">${btn.querySelector('.post-comments').textContent}</span>`;
-
-      // 加载评论列表
-        console.log('Loading comments...');
-      await loadComments(postId);
+        await loadComments(postId);
       }
     }
 
-    // 加载评论列表
-    async function loadComments(postId) {
-      console.log('loadComments called for postId:', postId);
+    // 加载评论列表（支持分页）
+    const commentPages = {};
+    
+    async function loadComments(postId, page = 1) {
       try {
-        const url = api.comments(postId);
-        console.log('Fetching comments from:', url);
-        const res = await fetch(url, {credentials: 'same-origin'});
-        console.log('Fetch response status:', res.status, 'ok:', res.ok);
+        const timestamp = new Date().getTime();
+        const url = api.comments(postId) + `?page=${page}&per_page=10&_t=${timestamp}`;
+        const res = await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
         if (res.ok) {
-          const comments = await res.json();
-          console.log('Comments data received:', comments.length, 'comments');
-          renderComments(postId, comments);
-        } else {
-          console.error('Failed to load comments, status:', res.status);
-          const errorText = await res.text();
-          console.error('Error response:', errorText);
+          const data = await res.json();
+          
+          if (page === 1) {
+            renderComments(postId, data.comments, data.has_more);
+            commentPages[postId] = 1;
+          } else {
+            appendComments(postId, data.comments, data.has_more);
+          }
         }
       } catch (e) {
-        console.warn('加载评论失败:', e);
-        console.error('Error details:', e);
+        debugWarn('加载评论失败:', e);
       }
     }
 
     // 渲染评论列表
-    function renderComments(postId, comments) {
-      console.log('renderComments called for postId:', postId, 'with', comments ? comments.length : 0, 'comments');
+    function renderComments(postId, comments, hasMore) {
       const container = document.getElementById(`comments-list-${postId}`);
-      console.log('Comments container element:', container);
-
-      if (!container) {
-        console.error('Comments container not found for postId:', postId);
-        return;
-      }
+      if (!container) return;
 
       if (!comments || comments.length === 0) {
-        console.log('No comments to display');
         container.innerHTML = '<p class="text-muted small">暂无评论，快来发表第一条评论吧！</p>';
         return;
       }
-
-      console.log('Rendering', comments.length, 'comments');
-      container.innerHTML = comments.map(c => `
+      let html = comments.map(c => {
+        // 根据用户点赞状态设置按钮样式和data-liked属性
+        const likeButtonClass = c.user_liked 
+          ? 'btn btn-sm' 
+          : 'btn btn-sm btn-outline-primary';
+        const likeButtonStyle = c.user_liked 
+          ? 'background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none;' 
+          : '';
+        
+        return `
         <div class="comment-item mb-2 p-2 bg-light rounded" data-author-id="${c.author_id || ''}">
           <div class="d-flex align-items-start mb-1">
             <img src="${c.avatar || 'https://via.placeholder.com/32x32/e9ecef/6c757d?text=' + (c.author ? c.author.charAt(0) : '?')}" class="user-avatar me-2" style="width: 32px; height: 32px;" alt="${c.author}的头像">
@@ -606,7 +618,7 @@
                   <strong class="small">${c.author}</strong>
                   <small class="text-muted ms-2">${c.time}</small>
                 </div>
-                <button class="btn btn-sm btn-outline-primary" onclick="handleCommentLike(${c.id}, this)">
+                <button class="${likeButtonClass}" style="${likeButtonStyle}" onclick="handleCommentLike(${c.id}, this)" data-liked="${c.user_liked ? 'true' : 'false'}">
                   👍 <span>${c.likes}</span>
                 </button>
               </div>
@@ -614,8 +626,83 @@
             </div>
           </div>
         </div>
-      `).join('');
-      console.log('Comments rendered successfully');
+      `;
+      }).join('');
+      
+      // 添加"加载更多"按钮
+      if (hasMore) {
+        html += `
+          <div class="text-center mt-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadMoreComments(${postId})">
+              <i class="fas fa-angle-down me-1"></i>加载更多评论
+            </button>
+          </div>
+        `;
+      }
+      
+      container.innerHTML = html;
+    }
+    
+    // 追加评论（加载更多时使用）
+    function appendComments(postId, comments, hasMore) {
+      const container = document.getElementById(`comments-list-${postId}`);
+      if (!container) return;
+      
+      // 移除旧的"加载更多"按钮
+      const oldLoadMore = container.querySelector('.text-center');
+      if (oldLoadMore) oldLoadMore.remove();
+      
+      // 追加新评论
+      const html = comments.map(c => {
+        // 根据用户点赞状态设置按钮样式和data-liked属性
+        const likeButtonClass = c.user_liked 
+          ? 'btn btn-sm' 
+          : 'btn btn-sm btn-outline-primary';
+        const likeButtonStyle = c.user_liked 
+          ? 'background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none;' 
+          : '';
+        
+        return `
+        <div class="comment-item mb-2 p-2 bg-light rounded" data-author-id="${c.author_id || ''}">
+          <div class="d-flex align-items-start mb-1">
+            <img src="${c.avatar || 'https://via.placeholder.com/32x32/e9ecef/6c757d?text=' + (c.author ? c.author.charAt(0) : '?')}" class="user-avatar me-2" style="width: 32px; height: 32px;" alt="${c.author}的头像">
+            <div class="flex-grow-1">
+              <div class="d-flex justify-content-between align-items-center">
+            <div>
+                  <strong class="small">${c.author}</strong>
+                  <small class="text-muted ms-2">${c.time}</small>
+                </div>
+                <button class="${likeButtonClass}" style="${likeButtonStyle}" onclick="handleCommentLike(${c.id}, this)" data-liked="${c.user_liked ? 'true' : 'false'}">
+                  👍 <span>${c.likes}</span>
+                </button>
+              </div>
+              <p class="mb-0 mt-1 small">${c.content}</p>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+      
+      container.insertAdjacentHTML('beforeend', html);
+      
+      // 添加新的"加载更多"按钮
+      if (hasMore) {
+        container.insertAdjacentHTML('beforeend', `
+          <div class="text-center mt-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadMoreComments(${postId})">
+              <i class="fas fa-angle-down me-1"></i>加载更多评论
+            </button>
+          </div>
+        `);
+      }
+    }
+    
+    // 加载更多评论
+    function loadMoreComments(postId) {
+      const currentPage = commentPages[postId] || 1;
+      const nextPage = currentPage + 1;
+      commentPages[postId] = nextPage;
+      loadComments(postId, nextPage);
     }
 
     // 提交评论
@@ -647,11 +734,28 @@
         if (res.ok) {
           // 清空输入框
           input.value = '';
-          document.getElementById(`char-count-${postId}`).textContent = '0';
-          // 重新加载评论
-          await loadComments(postId);
-          // 刷新主列表中的评论数量
-          loadAll();
+          const charCount = document.getElementById(`char-count-${postId}`);
+          if (charCount) {
+            charCount.textContent = '0';
+            charCount.className = 'text-muted';
+          }
+          
+          // 重新加载评论列表
+          commentPages[postId] = 1;
+          await loadComments(postId, 1);
+          
+          // 更新评论数量显示
+          const commentBtn = document.querySelector(`button[onclick="toggleComments(${postId}, this)"]`);
+          if (commentBtn) {
+            const countSpan = commentBtn.querySelector('.post-comments');
+            if (countSpan) {
+              const currentCount = parseInt(countSpan.textContent) || 0;
+              countSpan.textContent = currentCount + 1;
+            }
+          }
+          
+          // 显示成功提示
+          showToast('评论发表成功', 'success');
         } else {
           alert(data.message || '评论失败');
         }
@@ -669,6 +773,10 @@
           const span = btn.querySelector('span');
           if (span) span.textContent = data.likes;
 
+          // 更新按钮的data-liked属性
+          const isLiked = data.action === 'like';
+          btn.setAttribute('data-liked', isLiked);
+
           // 根据操作类型更新按钮样式
           if (data.action === 'like') {
             // 点赞成功 - 红色按钮
@@ -676,29 +784,14 @@
             btn.style.color = 'white';
             btn.style.border = 'none';
           } else if (data.action === 'unlike') {
-            // 取消点赞 - 灰色按钮
-            btn.style.background = 'linear-gradient(135deg, #6c757d 0%, #5a6268 100%)';
-            btn.style.color = 'white';
-            btn.style.border = 'none';
+            // 取消点赞 - 恢复默认样式
+            btn.style.background = '';
+            btn.style.color = '';
+            btn.style.border = '';
           }
 
           // 显示操作结果消息
-          const messageDiv = document.createElement('div');
-          messageDiv.className = 'alert alert-success alert-dismissible fade show position-fixed';
-          messageDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-          messageDiv.innerHTML = `
-            <i class="fas fa-heart me-2"></i>${data.message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          `;
-          document.body.appendChild(messageDiv);
-
-          // 3秒后自动移除消息
-          setTimeout(() => {
-            if (messageDiv.parentNode) {
-              messageDiv.remove();
-            }
-          }, 3000);
-
+          showToast(data.message, 'success');
         } else {
           alert(data.message || '操作失败');
         }
@@ -709,79 +802,113 @@
 
     // 关注/取消关注用户
     async function toggleFollow(userId, btn) {
-      console.log('toggleFollow called for user ID:', userId);
-
+      window.debugLog('🔵 toggleFollow called, userId:', userId);
+      window.debugLog('🔵 Button current status:', btn.querySelector('.follow-status').textContent);
+      
+      // 防止重复点击
+      if (btn.disabled) {
+        window.debugLog('⚠️ Button is disabled, returning');
+        return;
+      }
+      btn.disabled = true;
+      
       try {
         const isFollowing = btn.querySelector('.follow-status').textContent === '已关注';
-        console.log('Current follow status:', isFollowing);
-
+        window.debugLog('🔵 isFollowing:', isFollowing);
+        
         const url = isFollowing ? api.unfollow(userId) : api.follow(userId);
-        console.log('API URL:', url);
-
+        window.debugLog('🔵 API URL:', url);
+        
         const res = await fetch(url, {method: 'POST', credentials: 'same-origin'});
-        console.log('API response status:', res.status);
-
+        window.debugLog('🔵 Response status:', res.status, 'OK:', res.ok);
+        
         const responseText = await res.text();
-        console.log('API response text:', responseText);
+        window.debugLog('🔵 Response text:', responseText);
 
         let data;
         try {
-            data = JSON.parse(responseText);
-        console.log('API response data:', data);
+          data = JSON.parse(responseText);
+          window.debugLog('🔵 Parsed data:', data);
+          window.debugLog('🔵 is_following field:', data.is_following);
         } catch (parseError) {
-            console.error('JSON parse error:', parseError);
-            console.error('Response was not valid JSON. Raw response:', responseText);
-            alert('操作失败：服务器返回了无效的响应格式');
-            return;
+          debugError('❌ JSON parse error:', parseError);
+          debugError('JSON解析错误:', parseError);
+          alert('操作失败：服务器返回了无效的响应格式');
+          btn.disabled = false;
+          return;
         }
 
-        if (res.ok) {
+        // 处理响应 - 根据返回的is_following字段更新UI（而不是仅根据HTTP状态码）
+        if (data.is_following !== undefined) {
+          window.debugLog('✅ is_following is defined:', data.is_following);
           const statusSpan = btn.querySelector('.follow-status');
-          if (isFollowing) {
-            // 取消关注
-            statusSpan.textContent = '关注';
-            btn.classList.remove('btn-outline-success');
-            btn.classList.add('btn-outline-info');
-            console.log('Successfully unfollowed user');
-          } else {
-            // 关注成功
+          
+          // 根据服务器返回的实际状态更新UI
+          if (data.is_following) {
+            window.debugLog('✅ Setting button to "已关注" (green)');
             statusSpan.textContent = '已关注';
             btn.classList.remove('btn-outline-info');
             btn.classList.add('btn-outline-success');
-            console.log('Successfully followed user');
+          } else {
+            window.debugLog('✅ Setting button to "关注" (blue)');
+            statusSpan.textContent = '关注';
+            btn.classList.remove('btn-outline-success');
+            btn.classList.add('btn-outline-info');
           }
 
-          // 刷新页面数据以更新关注状态
-          await loadAll();
+          // 更新所有该用户的关注按钮状态
+          const allButtons = document.querySelectorAll(`.follow-btn[data-user-id="${userId}"]`);
+          window.debugLog('🔵 Updating', allButtons.length, 'buttons for user', userId);
+          
+          allButtons.forEach(otherBtn => {
+            const otherStatusSpan = otherBtn.querySelector('.follow-status');
+            if (otherStatusSpan) {
+              if (data.is_following) {
+                otherStatusSpan.textContent = '已关注';
+                otherBtn.classList.remove('btn-outline-info');
+                otherBtn.classList.add('btn-outline-success');
+              } else {
+                otherStatusSpan.textContent = '关注';
+                otherBtn.classList.remove('btn-outline-success');
+                otherBtn.classList.add('btn-outline-info');
+              }
+            }
+          });
+          
+          // 如果当前在"我的关注"页面，且取消了关注，重新加载列表
+          if (currentScope === 'following' && !data.is_following) {
+            window.debugLog('🔵 In following scope and unfollowed, reloading list');
+            await loadAll();
+          }
+          
+          showToast(data.message || (data.is_following ? '关注成功' : '取消关注成功'), 'success');
 
-          // 触发全局虚拟币更新事件（关注操作可能影响虚拟币）
+          // 触发全局虚拟币更新事件
           if (typeof window.triggerCoinUpdate === 'function') {
             window.triggerCoinUpdate({
               source: 'follow_action',
-              action: isFollowing ? 'unfollow' : 'follow',
+              action: data.is_following ? 'follow' : 'unfollow',
               userId: userId
             });
           }
         } else {
+          debugError('❌ is_following field is undefined!');
           alert(data.message || '操作失败');
-          console.error('Follow operation failed:', data.message);
         }
       } catch (e) {
+        debugError('❌ Error in toggleFollow:', e);
         alert('操作失败：' + e.message);
-        console.error('Follow operation error:', e);
+        debugError('关注操作错误:', e);
+      } finally {
+        // 恢复按钮状态
+        window.debugLog('🔵 Re-enabling button');
+        btn.disabled = false;
       }
     }
 
     // 显示/隐藏用户菜单（点击头像时）
     function showUserMenu(userId, username, userInfoElement) {
-      console.log('showUserMenu called for user:', username, '(ID:', userId, ')');
-      console.log('userInfoElement:', userInfoElement);
-
-      // 检查userInfoElement是否存在
-      if (!userInfoElement) {
-        console.error('userInfoElement is null or undefined');
-        return;
-      }
+      if (!userInfoElement) return;
 
       // 隐藏所有其他菜单
       document.querySelectorAll('.user-menu').forEach(menu => {
@@ -791,29 +918,18 @@
       });
 
       const menu = userInfoElement.querySelector('.user-menu');
-      console.log('Menu element found:', !!menu);
-
       if (menu) {
         const newDisplay = menu.style.display === 'none' ? 'block' : 'none';
         menu.style.display = newDisplay;
-        console.log('Menu display set to:', newDisplay);
 
         // 如果菜单刚刚显示，确保关注按钮状态已加载
         if (newDisplay === 'block') {
-          console.log('Menu shown, ensuring follow status is loaded...');
           const followBtn = menu.querySelector('.follow-btn');
           if (followBtn) {
-            console.log('Follow button found in menu, current status:', followBtn.querySelector('.follow-status').textContent);
-            // 如果还没加载过状态，或者状态不正确，就重新加载
             const currentStatus = followBtn.querySelector('.follow-status').textContent;
             if (currentStatus === '加载中...' || currentStatus === '' || followBtn.disabled) {
-              console.log('Loading follow status for menu button...');
               loadFollowStatus(userId, followBtn);
-            } else {
-              console.log('Follow status already loaded:', currentStatus);
             }
-          } else {
-            console.warn('Follow button not found in menu!');
           }
         }
       }
@@ -830,140 +946,121 @@
 
     // 加载单个用户的关注状态
     async function loadFollowStatus(userId, btn) {
-      console.log('Loading follow status for user ID:', userId);
+      window.debugLog('🟢 loadFollowStatus called for user:', userId);
       try {
-        const res = await fetch(api.followStatus(userId), {credentials: 'same-origin'});
-        console.log('Follow status API response:', res.status);
-
+        const timestamp = new Date().getTime();
+        const res = await fetch(api.followStatus(userId) + `?_t=${timestamp}`, {
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        window.debugLog('🟢 Follow status response:', res.status);
+        
         const data = await res.json();
-        console.log('Follow status data:', data);
+        window.debugLog('🟢 Follow status data:', data);
 
         if (res.ok && btn) {
           const statusSpan = btn.querySelector('.follow-status');
           if (data.is_following) {
+            window.debugLog('🟢 User', userId, 'is being followed - setting to "已关注"');
             statusSpan.textContent = '已关注';
             btn.classList.remove('btn-outline-info');
             btn.classList.add('btn-outline-success');
-            console.log('User is following - showing "已关注"');
           } else {
+            window.debugLog('🟢 User', userId, 'is NOT being followed - setting to "关注"');
             statusSpan.textContent = '关注';
             btn.classList.remove('btn-outline-success');
             btn.classList.add('btn-outline-info');
-            console.log('User is not following - showing "关注"');
           }
-        } else {
-          console.error('Failed to load follow status:', data);
         }
       } catch (e) {
-        console.error('Error loading follow status:', e);
+        debugError('❌ Error loading follow status:', e);
+        debugError('加载关注状态失败:', e);
       }
     }
 
     // 更新所有动态中的关注按钮状态（页面加载时调用）
     async function updateFollowButtons() {
-      console.log('updateFollowButtons called');
-
+      window.debugLog('🟡 updateFollowButtons called');
       try {
         const followBtns = document.querySelectorAll('.follow-btn');
-        console.log('Found follow buttons:', followBtns.length);
+        window.debugLog('🟡 Found', followBtns.length, 'follow buttons');
+        
+        if (followBtns.length === 0) return;
 
-        if (followBtns.length === 0) {
-          console.log('No follow buttons to update, skipping...');
-          return;
-        }
+        // 收集所有唯一的用户ID，避免重复查询
+        const userIds = new Set();
+        followBtns.forEach(btn => {
+          const userId = parseInt(btn.dataset.userId);
+          if (userId) userIds.add(userId);
+        });
+        
+        window.debugLog('🟡 Unique user IDs to query:', Array.from(userIds));
 
-        // 限制并发请求数量，避免过载
-        const batchSize = 5;
-        for (let i = 0; i < followBtns.length; i += batchSize) {
-          const batch = Array.from(followBtns).slice(i, i + batchSize);
-          console.log(`Processing batch ${Math.floor(i/batchSize) + 1}, buttons:`, batch.length);
+        // 批量查询所有用户的关注状态
+        const statusPromises = Array.from(userIds).map(async (userId) => {
+          try {
+            const timestamp = new Date().getTime();
+            const res = await fetch(api.followStatus(userId) + `?_t=${timestamp}`, {
+              credentials: 'same-origin',
+              cache: 'no-store'
+            });
+            if (!res.ok) return { userId, is_following: false };
+            
+            const data = await res.json();
+            window.debugLog('🟡 Status for user', userId, ':', data.is_following);
+            return { userId, is_following: data.is_following };
+          } catch (e) {
+            debugError('❌ Error fetching status for user', userId, ':', e);
+            return { userId, is_following: false };
+          }
+        });
 
-          const promises = batch.map(async (btn) => {
-            try {
-              const userId = parseInt(btn.dataset.userId);
-              console.log('Processing button for user ID:', userId);
+        const statuses = await Promise.all(statusPromises);
+        window.debugLog('🟡 All statuses fetched:', statuses);
+        
+        // 创建状态映射
+        const statusMap = {};
+        statuses.forEach(s => {
+          statusMap[s.userId] = s.is_following;
+        });
 
-              const res = await fetch(api.followStatus(userId), {credentials: 'same-origin'});
-
-              if (!res.ok) {
-                console.warn('API request failed for user', userId, ':', res.status);
-                // 设置默认状态
-                const statusSpan = btn.querySelector('.follow-status');
-                if (statusSpan) {
-                  statusSpan.textContent = '关注';
-                  btn.classList.remove('btn-outline-success');
-                  btn.classList.add('btn-outline-info');
-                }
-                return;
-              }
-
-              const responseText = await res.text();
-              console.log('Follow status response for user', userId, ':', responseText);
-
-              try {
-                const data = JSON.parse(responseText);
-                const statusSpan = btn.querySelector('.follow-status');
-                if (statusSpan) {
-                  if (data.is_following) {
-                    statusSpan.textContent = '已关注';
-                    btn.classList.remove('btn-outline-info');
-                    btn.classList.add('btn-outline-success');
-                    console.log('User', userId, 'is being followed');
-                  } else {
-                    statusSpan.textContent = '关注';
-                    btn.classList.remove('btn-outline-success');
-                    btn.classList.add('btn-outline-info');
-                    console.log('User', userId, 'is not being followed');
-                  }
-                  // 启用按钮并设置为可见
-                  btn.disabled = false;
-                  btn.style.display = 'inline-block';
-                  console.log('Follow button updated for user', userId, '- status:', statusSpan.textContent);
-                }
-              } catch (parseError) {
-                console.error('JSON parse error for user', userId, ':', parseError);
-                console.error('Response was:', responseText);
-                // 设置默认状态
-                const statusSpan = btn.querySelector('.follow-status');
-                if (statusSpan) {
-                  statusSpan.textContent = '关注';
-                  btn.classList.remove('btn-outline-success');
-                  btn.classList.add('btn-outline-info');
-                }
-              }
-            } catch (e) {
-              console.warn('Failed to update follow status for button:', e);
+        // 更新所有按钮
+        followBtns.forEach(btn => {
+          const userId = parseInt(btn.dataset.userId);
+          const isFollowing = statusMap[userId];
+          const statusSpan = btn.querySelector('.follow-status');
+          
+          if (statusSpan) {
+            if (isFollowing) {
+              statusSpan.textContent = '已关注';
+              btn.classList.remove('btn-outline-info');
+              btn.classList.add('btn-outline-success');
+            } else {
+              statusSpan.textContent = '关注';
+              btn.classList.remove('btn-outline-success');
+              btn.classList.add('btn-outline-info');
             }
-          });
-
-          // 等待当前批次完成
-          await Promise.allSettled(promises);
-          console.log(`Batch ${Math.floor(i/batchSize) + 1} completed`);
-        }
-
-        console.log('All follow buttons updated');
+            btn.disabled = false;
+            btn.style.display = 'inline-block';
+          }
+        });
+        
+        window.debugLog('✅ All follow buttons updated');
       } catch (error) {
-        console.error('updateFollowButtons failed:', error);
-        // 不抛出错误，避免阻塞页面加载
+        debugError('❌ updateFollowButtons failed:', error);
+        debugError('updateFollowButtons失败:', error);
       }
     }
 
     // 调试函数：显示所有用户菜单（用于测试关注功能）
     function debugShowAllMenus() {
-      console.log('Debug: Showing all user menus...');
       const menus = document.querySelectorAll('.user-menu');
-      console.log('Found user menus:', menus.length);
-
       menus.forEach((menu, index) => {
         menu.style.display = 'block';
-        console.log(`Menu ${index + 1} displayed`);
-
-        // 为每个菜单加载关注状态
         const followBtn = menu.querySelector('.follow-btn');
         if (followBtn) {
           const userId = followBtn.getAttribute('data-user-id');
           if (userId) {
-            console.log(`Loading follow status for user ${userId} in menu ${index + 1}`);
             loadFollowStatus(parseInt(userId), followBtn);
           }
         }
@@ -977,13 +1074,13 @@
         const profile = await res.json();
 
         if (!res.ok || !profile.avatar) {
-          console.log('No avatar to update or profile fetch failed');
+          window.debugLog('No avatar to update or profile fetch failed');
           return;
         }
 
         const newAvatarUrl = profile.avatar;
         const currentUserId = profile.id; // 假设profile API返回用户ID
-        console.log('Updating all avatars for user', currentUserId, 'to:', newAvatarUrl);
+        window.debugLog('Updating all avatars for user', currentUserId, 'to:', newAvatarUrl);
 
         // 更新动态列表中的头像（当前用户的动态）
         document.querySelectorAll('.post-card .user-avatar').forEach(avatarImg => {
@@ -991,7 +1088,7 @@
           const postUserId = userInfo ? parseInt(userInfo.getAttribute('data-user-id')) : null;
           if (postUserId === currentUserId) {
             avatarImg.src = newAvatarUrl;
-            console.log('Updated post avatar for user', currentUserId);
+            window.debugLog('Updated post avatar for user', currentUserId);
           }
         });
 
@@ -1002,7 +1099,7 @@
           const commentAuthorId = commentItem ? commentItem.getAttribute('data-author-id') : null;
           if (commentAuthorId && parseInt(commentAuthorId) === currentUserId) {
             avatarImg.src = newAvatarUrl;
-            console.log('Updated comment avatar for user', currentUserId);
+            window.debugLog('Updated comment avatar for user', currentUserId);
           }
         });
 
@@ -1011,11 +1108,164 @@
           safeUpdateNavbar();
         }
 
-        console.log('All user avatars updated successfully');
+        window.debugLog('All user avatars updated successfully');
       } catch (e) {
-        console.warn('Failed to update user avatars:', e);
+        debugWarn('Failed to update user avatars:', e);
       }
     }
+
+    // ============ 图片上传功能 ============
+    function showImageModal(imageUrl) {
+      const modalHtml = `
+        <div class="image-modal" onclick="this.remove()">
+          <img src="${imageUrl}" alt="动态图片">
+        </div>
+      `;
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+
+    // 图片上传处理
+    const uploadArea = document.getElementById('upload-area');
+    const imageInput = document.getElementById('post-image');
+    const imagePreview = document.getElementById('image-preview');
+    const previewImg = document.getElementById('preview-img');
+    const removeBtn = document.getElementById('remove-image');
+
+    if (uploadArea && imageInput) {
+      // 点击上传区域
+      uploadArea.addEventListener('click', () => {
+        imageInput.click();
+      });
+
+      // 文件选择
+      imageInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          handleImageUpload(file);
+        }
+      });
+
+      // 拖拽上传
+      uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+      });
+
+      uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('dragover');
+      });
+
+      uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        if (file) {
+          handleImageUpload(file);
+        }
+      });
+
+      // 删除图片
+      if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+          imageInput.value = '';
+          imagePreview.style.display = 'none';
+          previewImg.src = '';
+        });
+      }
+    }
+
+    function handleImageUpload(file) {
+      // 验证文件类型
+      if (!file.type.startsWith('image/')) {
+        alert('请选择图片文件');
+        return;
+      }
+
+      // 验证文件大小（5MB）
+      if (file.size > 5 * 1024 * 1024) {
+        alert('图片大小不能超过5MB');
+        return;
+      }
+
+      // 显示预览
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        imagePreview.style.display = 'inline-block';
+      };
+      reader.readAsDataURL(file);
+    }
+    
+    // ============================================
+    // 辅助函数
+    // ============================================
+    
+    /**
+     * 移除指定用户的所有动态
+     */
+    function removeUserPosts(userId) {
+      window.debugLog('移除用户动态:', userId);
+      
+      const posts = document.querySelectorAll('.post-card');
+      let removedCount = 0;
+      
+      posts.forEach(post => {
+        const userInfo = post.querySelector('.user-info');
+        if (userInfo) {
+          const postUserId = parseInt(userInfo.getAttribute('data-user-id'));
+          if (postUserId === userId) {
+            // 添加淡出动画
+            post.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            post.style.opacity = '0';
+            post.style.transform = 'translateX(-20px)';
+            
+            removedCount++;
+            
+            // 300ms后移除元素
+            setTimeout(() => {
+              post.remove();
+              
+              // 如果列表为空，显示提示
+              const postList = document.getElementById('post-list');
+              if (postList && postList.children.length === 0) {
+                postList.innerHTML = `
+                  <div class="text-center text-muted py-5">
+                    <i class="fas fa-user-friends fa-3x mb-3 opacity-50"></i>
+                    <p>暂无关注的人发布动态</p>
+                    <small>去"校园同学"页面关注更多人吧！</small>
+                  </div>
+                `;
+              }
+            }, 300);
+          }
+        }
+      });
+      
+      window.debugLog(`已移除 ${removedCount} 条动态`);
+    }
+    
+    /**
+     * 显示提示消息
+     */
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+      toast.style.cssText = 'top: 80px; right: 20px; z-index: 9999; min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
+      toast.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      `;
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        if (toast.parentNode) {
+          toast.remove();
+        }
+      }, 3000);
+    }
+    
+    window.removeUserPosts = removeUserPosts;
+    window.showToast = showToast;
   </script>
 </body>
 </html>

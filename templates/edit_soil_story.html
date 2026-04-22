@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>编辑绿植 - 绿色商城</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      background: #f7fbf8;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .page-header {
+      background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+      color: white;
+      padding: 2.5rem 0;
+      margin-bottom: 2rem;
+    }
+    .editor-container {
+      background: white;
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .preview-section {
+      background: #f8f9fa;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-top: 2rem;
+    }
+    .image-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .image-preview-item {
+      position: relative;
+      width: 150px;
+      height: 150px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #dee2e6;
+    }
+    .image-preview-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .image-preview-item .remove-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: rgba(220, 53, 69, 0.9);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .area-info {
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+    }
+    .area-info.naming {
+      background: #fff8e1;
+      border-left: 4px solid #ff9800;
+    }
+    .area-info.planting {
+      background: #e8f5e9;
+      border-left: 4px solid #4caf50;
+    }
+  </style>
+</head>
+<body>
+  {% csrf_token %}
+
+  <div class="page-header">
+    <div class="container">
+      <h1 id="page-title"><i class="fas fa-pen-fancy"></i> 加载中...</h1>
+      <p class="mb-0" id="page-subtitle">请稍候</p>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-8 mx-auto">
+        <div class="editor-container">
+
+          <!-- 区域信息 -->
+          <div class="area-info" id="area-info">
+            <div class="d-flex align-items-center">
+              <i class="fa-2x me-3" id="area-icon"></i>
+              <div>
+                <h5 class="mb-1" id="area-name">加载中...</h5>
+                <p class="mb-0 text-muted" id="area-location"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 命名权表单：取别名 -->
+          <div id="form-naming" style="display:none;">
+            <div class="alert alert-warning py-2 mb-3" style="font-size:0.85rem;">
+              <i class="fas fa-tree me-1"></i>
+              <strong>命名权</strong>：为这棵已有的树取一个专属别名，表达你的心意
+            </div>
+            <div class="mb-3">
+              <label class="form-label"><i class="fas fa-tag"></i> 树木别名</label>
+              <input type="text" class="form-control form-control-lg" id="tree-alias"
+                     placeholder="给你的树取个名字吧，例如：希望之树、友谊树..."
+                     maxlength="30">
+              <small class="text-muted">别名最多30字，将显示在地图上</small>
+            </div>
+            <div class="mb-4">
+              <label class="form-label"><i class="fas fa-leaf"></i> 品种（可选）</label>
+              <input type="text" class="form-control" id="tree-species"
+                     placeholder="例如：樱花树、银杏、桂花..."
+                     maxlength="50">
+              <small class="text-muted">填写品种可帮助其他人认识这棵树</small>
+            </div>
+            <button type="button" class="btn btn-warning btn-lg" onclick="submitNaming()">
+              <i class="fas fa-save"></i> 保存别名
+            </button>
+          </div>
+
+          <!-- 种植权表单：编故事 -->
+          <form id="form-planting" style="display:none;" onsubmit="return false;">
+            <div class="alert alert-success py-2 mb-3" style="font-size:0.85rem;">
+              <i class="fas fa-seedling me-1"></i>
+              <strong>种植权</strong>：写下你与这片土壤的故事，可以分享到故事墙
+            </div>
+            <div class="mb-3">
+              <label class="form-label"><i class="fas fa-heading"></i> 故事标题</label>
+              <input type="text" class="form-control form-control-lg" id="story-title"
+                     placeholder="给你的故事起个标题..." maxlength="200">
+              <small class="text-muted">最多200字</small>
+            </div>
+            <div class="mb-3">
+              <label class="form-label"><i class="fas fa-book-open"></i> 故事内容</label>
+              <textarea class="form-control" id="story-content" rows="10"
+                        placeholder="写下你与这片绿色的故事...&#10;&#10;你可以记录：&#10;- 为什么选择这里&#10;- 种植的过程和心情&#10;- 对未来的期待&#10;- 想对树木说的话&#10;- 任何你想分享的内容..."></textarea>
+              <small class="text-muted">支持换行，尽情表达</small>
+            </div>
+            <div class="mb-4">
+              <label class="form-label"><i class="fas fa-images"></i> 故事图片（可选）</label>
+              <input type="file" class="form-control" id="story-images" accept="image/*" multiple>
+              <small class="text-muted">可上传多张图片，支持jpg、png格式</small>
+              <div class="image-preview" id="image-preview"></div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-success btn-lg" onclick="submitPlanting()">
+                <i class="fas fa-save"></i> 保存故事
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-lg" onclick="previewStory()">
+                <i class="fas fa-eye"></i> 预览
+              </button>
+            </div>
+          </form>
+
+          <!-- 预览区域 -->
+          <div class="preview-section" id="preview-section" style="display: none;">
+            <h5><i class="fas fa-eye"></i> 故事预览</h5>
+            <hr>
+            <h4 id="preview-title"></h4>
+            <p id="preview-content" style="white-space: pre-wrap;"></p>
+            <div id="preview-images" class="image-preview"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const areaId = {{ area_id }};
+    let currentProductType = null;
+    let uploadedImages = [];
+
+    function getCsrfToken() {
+      return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+
+    async function loadAreaAndStory() {
+      try {
+        const response = await fetch(`/api/soil-areas/${areaId}/`, {
+          headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+
+        if (!response.ok) throw new Error('加载失败');
+
+        const data = await response.json();
+        const area = data.area;
+
+        currentProductType = area.product_type;
+        document.getElementById('area-name').textContent = area.name;
+        document.getElementById('area-location').textContent = area.location;
+
+        if (currentProductType === 'naming_right') {
+          // ===== 命名权：取别名 =====
+          document.getElementById('page-title').innerHTML = '<i class="fas fa-tree"></i> 树木命名';
+          document.getElementById('page-subtitle').textContent = '为你的树木取一个专属别名';
+          document.getElementById('area-info').className = 'area-info naming';
+          document.getElementById('area-icon').className = 'fas fa-tree text-warning fa-2x me-3';
+          document.getElementById('form-naming').style.display = 'block';
+          document.getElementById('form-planting').style.display = 'none';
+          // 填充已有数据
+          if (area.tree_name) document.getElementById('tree-alias').value = area.tree_name;
+          if (area.tree_species) document.getElementById('tree-species').value = area.tree_species;
+        } else {
+          // ===== 种植权：编故事 =====
+          document.getElementById('page-title').innerHTML = '<i class="fas fa-pen-fancy"></i> 编辑我的绿植故事';
+          document.getElementById('page-subtitle').textContent = '记录你与这片绿色的故事';
+          document.getElementById('area-info').className = 'area-info planting';
+          document.getElementById('area-icon').className = 'fas fa-seedling text-success fa-2x me-3';
+          document.getElementById('form-planting').style.display = 'block';
+          document.getElementById('form-naming').style.display = 'none';
+          // 填充已有故事
+          if (area.story_title) document.getElementById('story-title').value = area.story_title;
+          if (area.story_content) document.getElementById('story-content').value = area.story_content;
+          if (area.images && area.images.length > 0) {
+            uploadedImages = area.images;
+            renderImagePreviews();
+          }
+        }
+      } catch (error) {
+        console.error('加载失败:', error);
+        alert('加载失败，请刷新重试');
+      }
+    }
+
+    // ===== 命名权提交 =====
+    async function submitNaming() {
+      const alias = document.getElementById('tree-alias').value.trim();
+      const species = document.getElementById('tree-species').value.trim();
+
+      if (!alias) {
+        alert('请输入树木别名');
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/soil-areas/${areaId}/story/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify({
+            tree_name: alias,
+            tree_species: species
+          })
+        });
+
+        if (response.ok) {
+          alert('别名保存成功！');
+          window.location.href = '/green-shop/';
+        } else {
+          const data = await response.json();
+          alert(data.error || '保存失败');
+        }
+      } catch (error) {
+        console.error('保存失败:', error);
+        alert('保存失败，请重试');
+      }
+    }
+
+    // ===== 种植权：图片预览 =====
+    document.getElementById('story-images').addEventListener('change', function(e) {
+      Array.from(e.target.files).forEach(file => {
+        if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = function(event) {
+            uploadedImages.push(event.target.result);
+            renderImagePreviews();
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+      e.target.value = '';
+    });
+
+    function renderImagePreviews() {
+      const container = document.getElementById('image-preview');
+      container.innerHTML = '';
+      uploadedImages.forEach((img, index) => {
+        const item = document.createElement('div');
+        item.className = 'image-preview-item';
+        item.innerHTML = `
+          <img src="${img}" alt="图片${index + 1}">
+          <button type="button" class="remove-btn" onclick="removeImage(${index})">
+            <i class="fas fa-times"></i>
+          </button>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function removeImage(index) {
+      uploadedImages.splice(index, 1);
+      renderImagePreviews();
+    }
+
+    // ===== 种植权：预览 =====
+    function previewStory() {
+      const title = document.getElementById('story-title').value;
+      const content = document.getElementById('story-content').value;
+      if (!title || !content) { alert('请先填写标题和内容'); return; }
+
+      document.getElementById('preview-title').textContent = title;
+      document.getElementById('preview-content').textContent = content;
+
+      const previewImages = document.getElementById('preview-images');
+      previewImages.innerHTML = '';
+      uploadedImages.forEach(img => {
+        const item = document.createElement('div');
+        item.className = 'image-preview-item';
+        item.innerHTML = `<img src="${img}" alt="图片">`;
+        previewImages.appendChild(item);
+      });
+
+      document.getElementById('preview-section').style.display = 'block';
+      document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ===== 种植权提交 =====
+    async function submitPlanting() {
+      const title = document.getElementById('story-title').value.trim();
+      const content = document.getElementById('story-content').value.trim();
+
+      if (!title || !content) {
+        alert('请填写标题和内容');
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/soil-areas/${areaId}/story/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify({
+            title: title,
+            content: content,
+            images: uploadedImages
+          })
+        });
+
+        if (response.ok) {
+          alert('故事保存成功！');
+          window.location.href = '/green-shop/';
+        } else {
+          const data = await response.json();
+          alert(data.error || '保存失败');
+        }
+      } catch (error) {
+        console.error('保存失败:', error);
+        alert('保存失败，请重试');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAreaAndStory();
+    });
+  </script>
+</body>
+</html>

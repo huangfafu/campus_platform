@@ -120,7 +120,7 @@
             <div class="row g-3">
               <div class="col-md-6">
                 <div class="mb-3">
-                  <label class="form-label">学号/工号</label>
+                  <label class="form-label" id="user-id-label">学号/工号</label>
                   <input type="text" class="form-control" id="user-id" readonly>
                 </div>
                 <div class="mb-3">
@@ -192,7 +192,15 @@
         document.getElementById("stat-posts").textContent = profile.posts || "--";
         document.getElementById("stat-active").textContent = profile.active || "--";
 
-        document.getElementById("user-id").value = profile.username || "";
+        const idLabel = document.getElementById("user-id-label");
+        const idInput = document.getElementById("user-id");
+        if (profile.role === "teacher") {
+          if (idLabel) idLabel.textContent = "教师编号";
+          idInput.value = profile.teacher_id || "";
+        } else {
+          if (idLabel) idLabel.textContent = "学号";
+          idInput.value = profile.student_id || "";
+        }
         document.getElementById("register-date").value = profile.date_joined || "";
         document.getElementById("last-login").value = profile.last_login || "";
         document.getElementById("user-email").value = profile.email || "";

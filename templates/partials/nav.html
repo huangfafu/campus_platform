@@ -30,10 +30,39 @@
     font-size: 24px;
     letter-spacing: 0;
   }
-  .shared-user {
+    .shared-user {
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  .notification-btn {
+    position: relative;
+    background: none;
+    border: none;
+    color: #555;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    transition: background-color 0.3s;
+  }
+  .notification-btn:hover {
+    background-color: rgba(255,255,255,0.5);
+  }
+  .notification-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: #dc3545;
+    color: white;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
   }
   .shared-coin {
     background: rgba(255,255,255,0.7);
@@ -68,6 +97,10 @@
       <a class="shared-nav-link{% if request.path == '/my/' %} active{% endif %}" href="/my/"><i class="fas fa-user me-1"></i>我的</a>
     </nav>
     <div class="shared-user">
+      <button class="notification-btn" id="notification-btn" title="通知">
+        <i class="fas fa-bell"></i>
+        <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
+      </button>
       <span class="shared-coin"><i class="fas fa-coins me-1"></i><span id="nav-coin">--</span></span>
       <img id="nav-avatar" src="https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户" class="shared-avatar" alt="avatar">
     </div>
@@ -75,106 +108,511 @@
 </div>
 
 <script>
-// 全局导航栏更新函数
-window.updateNavbar = function() {
-  console.log('Global updateNavbar called - updating navigation bar avatar and coin');
-  console.log('Current location:', window.location.pathname);
+// 全局调试日志函数（只在开发模式下输出）
+if (typeof window.window.debugLog !== 'function') {
+  window.DEBUG_MODE = false;
+  window.window.debugLog = (...args) => { if (window.DEBUG_MODE) console.log(...args); };
+  window.debugWarn = (...args) => { if (window.DEBUG_MODE) console.warn(...args); };
+  window.debugError = (...args) => { if (window.DEBUG_MODE) console.error(...args); };
+}
+// 全局导航栏更新函数 - 优化版本，避免频繁更新
+window.updateNavbar = function(force = false) {
+  // 防抖机制：避免短时间内重复调用
+  const now = Date.now();
+  if (!force && window.lastNavbarUpdate && (now - window.lastNavbarUpdate) < 5000) {
+    window.debugLog('Navbar update skipped (debounced)');
+    return;
+  }
+  window.lastNavbarUpdate = now;
+
+  window.debugLog('Global updateNavbar called - updating navigation bar avatar and coin');
+  window.debugLog('Current location:', window.location.pathname);
+
+  // 检查元素是否存在，避免不必要的API调用
+  const navCoin = document.getElementById("nav-coin");
+  const navAvatar = document.getElementById("nav-avatar");
+
+  if (!navCoin && !navAvatar) {
+    window.debugLog('No navbar elements found, skipping update');
+    return;
+  }
 
   fetch('/api/profile/')
     .then(r => {
-      console.log('Profile API response status:', r.status);
+      window.debugLog('Profile API response status:', r.status);
       if (!r.ok) {
         throw new Error(`Profile API failed: ${r.status}`);
       }
       return r.json();
     })
     .then(profile => {
-      console.log('Profile data received:', profile);
-      const navCoin = document.getElementById("nav-coin");
-      const navAvatar = document.getElementById("nav-avatar");
+      window.debugLog('Profile data received:', profile);
 
-      console.log('nav-coin element:', navCoin);
-      console.log('nav-avatar element:', navAvatar);
-
+      // 只在值真正改变时才更新DOM，避免不必要的重绘
       if (navCoin) {
-        navCoin.textContent = profile.coin || "--";
-        console.log('✅ Updated coin to:', profile.coin);
-      } else {
-        console.warn('❌ nav-coin element not found');
+        const newCoin = (profile.coin !== null && profile.coin !== undefined) ? profile.coin : "--";
+        if (navCoin.textContent !== newCoin.toString()) {
+          navCoin.textContent = newCoin;
+          // Make the log explicit and include a source tag to avoid accidental string concatenation in console
+          window.debugLog('✅ Updated coin to:', newCoin, '(from navbar)');
+        }
       }
 
       if (navAvatar) {
-        navAvatar.src = profile.avatar || "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
-        console.log('✅ Updated avatar to:', profile.avatar);
-      } else {
-        console.warn('❌ nav-avatar element not found');
+        const newAvatar = profile.avatar || "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+        if (navAvatar.src !== newAvatar) {
+          navAvatar.src = newAvatar;
+          // decodeURIComponent for readable display in console (handles percent-encoded filenames)
+          try {
+            const displayAvatar = typeof newAvatar === 'string' ? decodeURIComponent(newAvatar) : newAvatar;
+            window.debugLog('✅ Updated avatar to:', displayAvatar);
+          } catch (err) {
+            // If decoding fails for any reason, fall back to raw value
+            window.debugLog('✅ Updated avatar to:', newAvatar);
+          }
+        }
       }
+
+      // 触发全局事件，通知其他页面用户信息已更新
+      window.dispatchEvent(new CustomEvent('profileUpdated', {
+        detail: { profile: profile }
+      }));
     })
     .catch(e => {
-      console.warn('❌ Failed to update navbar:', e);
-      // 如果API调用失败，设置默认值
-      const navCoin = document.getElementById("nav-coin");
-      const navAvatar = document.getElementById("nav-avatar");
-      if (navCoin) navCoin.textContent = "--";
-      if (navAvatar) navAvatar.src = "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
+      debugWarn('❌ Failed to update navbar:', e);
+      // 如果API调用失败，只在元素为空时设置默认值
+      if (navCoin && navCoin.textContent === "") navCoin.textContent = "--";
+      if (navAvatar && navAvatar.src === "") navAvatar.src = "https://via.placeholder.com/40x40/ffb6c1/ffffff?text=用户";
     });
 };
 
 // 标记导航栏已加载
 window.navbarLoaded = true;
-console.log('Navigation bar script loaded');
+window.debugLog('Navigation bar script loaded');
 
 // 页面加载完成后更新导航栏
 document.addEventListener('DOMContentLoaded', function() {
-  console.log('Navigation bar DOM loaded, waiting for full page load...');
+  window.debugLog('Navigation bar DOM loaded, waiting for full page load...');
 
   // 延迟执行，确保页面完全加载
   setTimeout(function() {
-    console.log('Initializing updateNavbar after delay');
+    window.debugLog('Initializing updateNavbar after delay');
     window.updateNavbar();
+    window.updateNotifications();
   }, 100);
+
+  // 通知按钮点击事件
+  const notificationBtn = document.getElementById('notification-btn');
+  if (notificationBtn) {
+    notificationBtn.addEventListener('click', function() {
+      showNotificationModal();
+    });
+  }
 });
 
-// 定期更新导航栏（每30秒）
+// 定期更新导航栏和通知（每5分钟，避免频繁更新造成卡顿）
 setInterval(function() {
-  console.log('Periodic navbar update');
+  window.debugLog('Periodic navbar update');
   window.updateNavbar();
-}, 30000);
+  window.updateNotifications();
+}, 300000); // 5分钟 = 300秒 = 300000毫秒
 
 // 全局头像和虚拟币更新事件监听器
 document.addEventListener('avatarUpdated', function(event) {
-  console.log('Global avatar update event received:', event.detail);
+  window.debugLog('Global avatar update event received:', event.detail);
   window.updateNavbar();
 });
 
 document.addEventListener('coinUpdated', function(event) {
-  console.log('Global coin update event received:', event.detail);
-  window.updateNavbar();
+  window.debugLog('Global coin update event received:', event.detail);
+  // 如果传入了虚拟币值，直接更新显示；否则从API获取
+  const navCoin = document.getElementById("nav-coin");
+  if (navCoin && event.detail && event.detail.coin !== undefined) {
+    const newCoin = event.detail.coin;
+    if (navCoin.textContent !== newCoin.toString()) {
+      navCoin.textContent = newCoin;
+      window.debugLog('✅ Updated coin to:', newCoin, '(from event detail)');
+    }
+  } else {
+    window.updateNavbar();
+  }
 });
 
 // 提供一个安全的调用函数，确保导航栏已加载
 window.safeUpdateNavbar = function() {
   if (window.navbarLoaded && typeof window.updateNavbar === 'function') {
-    console.log('Safe updateNavbar call');
+    window.debugLog('Safe updateNavbar call');
     window.updateNavbar();
   } else {
-    console.warn('Navbar not loaded yet, retrying in 100ms...');
+    debugWarn('Navbar not loaded yet, retrying in 100ms...');
     setTimeout(window.safeUpdateNavbar, 100);
   }
 };
 
 // 全局函数，用于触发头像更新事件
 window.triggerAvatarUpdate = function(detail = {}) {
-  console.log('Triggering global avatar update event');
+  window.debugLog('Triggering global avatar update event');
   const event = new CustomEvent('avatarUpdated', { detail });
   document.dispatchEvent(event);
 };
 
 // 全局函数，用于触发虚拟币更新事件
 window.triggerCoinUpdate = function(detail = {}) {
-  console.log('Triggering global coin update event');
+  window.debugLog('Triggering global coin update event');
   const event = new CustomEvent('coinUpdated', { detail });
   document.dispatchEvent(event);
 };
+
+// CSRF（POST 通知接口必须带，否则返回 HTML 403 导致 JSON.parse 失败）
+function getNavCsrfToken() {
+  const inp = document.querySelector('[name=csrfmiddlewaretoken]');
+  if (inp && inp.value) return inp.value;
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function parseJsonResponse(response) {
+  const text = response.text();
+  return text.then((t) => {
+    try {
+      return { ok: response.ok, status: response.status, data: JSON.parse(t) };
+    } catch (e) {
+      return { ok: response.ok, status: response.status, data: null, raw: t };
+    }
+  });
+}
+
+function escapeNotificationHtml(s) {
+  if (s == null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function bindNotificationModalEvents(modalEl) {
+  if (!modalEl || modalEl.dataset.notificationEventsBound === '1') return;
+  modalEl.dataset.notificationEventsBound = '1';
+
+  const content = document.getElementById('notification-content');
+  if (content) {
+    content.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-mark-notification-read]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const id = parseInt(btn.getAttribute('data-notification-id'), 10);
+      if (!Number.isNaN(id)) markNotificationRead(id);
+    });
+  }
+
+  const markAllBtn = document.getElementById('notification-mark-all-read-btn');
+  if (markAllBtn) {
+    markAllBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      markAllNotificationsRead();
+    });
+  }
+}
+
+// 通知相关功能
+window.updateNotifications = function() {
+  fetch('/api/notifications/', { cache: 'no-store', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => {
+      const badge = document.getElementById('notification-badge');
+      const count = data.unread_count || 0;
+
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : count;
+        badge.style.display = 'flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    })
+    .catch(e => debugWarn('Failed to update notifications:', e));
+};
+
+// 全局函数，用于触发通知更新事件
+window.triggerNotificationUpdate = function(detail = {}) {
+  window.debugLog('Triggering global notification update event');
+  const event = new CustomEvent('notificationUpdated', { detail });
+  document.dispatchEvent(event);
+  window.updateNotifications();
+};
+
+// 显示通知模态框
+function showNotificationModal() {
+  // 创建或更新通知模态框
+  let modal = document.getElementById('notificationModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'modal fade';
+    modal.id = 'notificationModal';
+    modal.innerHTML = `
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="fas fa-bell me-2"></i>通知中心</h5>
+            <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="notification-mark-all-read-btn">全部标记为已读</button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body" id="notification-content">
+            <div class="text-center">
+              <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  }
+
+  bindNotificationModalEvents(modal);
+
+  // 加载通知内容
+  loadNotifications();
+
+  // 勿每次 new Modal，否则会叠加多个 backdrop，导致按钮点击被挡住（开控制台改变视口时偶发能点到）
+  let bsModal = typeof bootstrap !== 'undefined' ? bootstrap.Modal.getInstance(modal) : null;
+  if (!bsModal) {
+    bsModal = new bootstrap.Modal(modal);
+  }
+  bsModal.show();
+}
+
+// 加载通知内容（默认显示前10条）
+function loadNotifications() {
+  const content = document.getElementById('notification-content');
+  if (!content) return;
+
+  fetch('/api/notifications/', { cache: 'no-store', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.notifications && data.notifications.length > 0) {
+        const notificationsHtml = data.notifications.map(notification => `
+          <div class="notification-item card mb-2 ${notification.is_read ? '' : 'border-primary'}">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <h6 class="card-title mb-1 ${notification.is_read ? 'text-muted' : ''}">
+                    ${escapeNotificationHtml(notification.title)}
+                    ${!notification.is_read ? '<span class="badge bg-primary ms-2">未读</span>' : ''}
+                  </h6>
+                  <p class="card-text small text-muted mb-2">${escapeNotificationHtml(notification.created_at)}</p>
+                  <p class="card-text mb-2">${escapeNotificationHtml(notification.content)}</p>
+                  ${notification.related_task_title ? `<small class="text-muted">相关任务：${escapeNotificationHtml(notification.related_task_title)}</small>` : ''}
+                </div>
+                ${!notification.is_read ? `<button type="button" class="btn btn-sm btn-outline-primary ms-2 flex-shrink-0" data-mark-notification-read data-notification-id="${notification.id}">标为已读</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        const hasMore = data.has_more;
+        const loadMoreHtml = hasMore ? `
+          <div class="text-center mt-3">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="notification-load-more-btn">
+              <i class="fas fa-chevron-down me-1"></i>查看更多通知
+            </button>
+          </div>
+        ` : '';
+
+        content.innerHTML = notificationsHtml + loadMoreHtml;
+
+        // 重置分页状态
+        resetNotificationLoadState();
+
+        // 绑定"查看更多"按钮事件
+        if (hasMore) {
+          document.getElementById('notification-load-more-btn')?.addEventListener('click', function() {
+            loadMoreNotifications();
+          });
+        }
+      } else {
+        content.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-bell-slash fa-2x mb-3"></i><p>暂无通知</p></div>';
+      }
+    })
+    .catch(e => {
+      content.innerHTML = '<div class="alert alert-danger">加载通知失败</div>';
+      debugError('Failed to load notifications:', e);
+    });
+}
+
+// 加载更多通知（分页，每次加载下一页）
+let notificationCurrentPage = 1;  // 当前已加载到的页数（初始1，表示已加载第1页）
+let notificationIsLoading = false;
+
+function loadMoreNotifications() {
+  const content = document.getElementById('notification-content');
+  const btn = document.getElementById('notification-load-more-btn');
+  if (!content) return;
+
+  // 防止重复加载
+  if (notificationIsLoading) return;
+  notificationIsLoading = true;
+
+  // 更新按钮状态
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>加载中...';
+  }
+
+  // 每次加载下一页（currentPage初始1，所以第1次加载page=2，即第11-20条）
+  const nextPage = notificationCurrentPage + 1;
+
+  fetch(`/api/notifications/all/?page=${nextPage}`, { cache: 'no-store', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.notifications && data.notifications.length > 0) {
+        const newNotificationsHtml = data.notifications.map(notification => `
+          <div class="notification-item card mb-2 ${notification.is_read ? '' : 'border-primary'}">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <h6 class="card-title mb-1 ${notification.is_read ? 'text-muted' : ''}">
+                    ${escapeNotificationHtml(notification.title)}
+                    ${!notification.is_read ? '<span class="badge bg-primary ms-2">未读</span>' : ''}
+                  </h6>
+                  <p class="card-text small text-muted mb-2">${escapeNotificationHtml(notification.created_at)}</p>
+                  <p class="card-text mb-2">${escapeNotificationHtml(notification.content)}</p>
+                  ${notification.related_task_title ? `<small class="text-muted">相关任务：${escapeNotificationHtml(notification.related_task_title)}</small>` : ''}
+                </div>
+                ${!notification.is_read ? `<button type="button" class="btn btn-sm btn-outline-primary ms-2 flex-shrink-0" data-mark-notification-read data-notification-id="${notification.id}">标为已读</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        // 把按钮暂时移开，插入新通知到按钮前面
+        if (btn) btn.remove();  // 移除按钮
+
+        // 插入新加载的通知（在按钮原来的位置，也就是内容最后）
+        content.insertAdjacentHTML('beforeend', newNotificationsHtml);
+
+        // 把按钮加回去（始终在最后）
+        content.insertAdjacentHTML('beforeend', `
+          <div class="text-center mt-3 notification-load-more-container">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="notification-load-more-btn">
+              <i class="fas fa-chevron-down me-1"></i>查看更多
+            </button>
+          </div>
+        `);
+
+        // 重新绑定按钮事件
+        const newBtn = document.getElementById('notification-load-more-btn');
+        if (newBtn) {
+          newBtn.addEventListener('click', function() {
+            loadMoreNotifications();
+          });
+        }
+
+        // 更新已加载页数
+        notificationCurrentPage = data.page;
+
+        // 更新按钮文字
+        if (btn) {
+          if (data.has_more) {
+            btn.innerHTML = `<i class="fas fa-chevron-down me-1"></i>查看更多（${data.page}/${data.total_pages}）`;
+            btn.disabled = false;
+          } else {
+            btn.innerHTML = '<i class="fas fa-check me-1"></i>已加载全部';
+            btn.disabled = true;
+            btn.classList.remove('btn-outline-primary');
+            btn.classList.add('btn-secondary');
+          }
+        }
+
+        // 滚动到新加载的内容位置
+        content.scrollTop = content.scrollHeight - 200;
+      } else {
+        // 没有更多通知
+        if (btn) {
+          btn.innerHTML = '<i class="fas fa-check me-1"></i>已加载全部';
+          btn.disabled = true;
+          btn.classList.remove('btn-outline-primary');
+          btn.classList.add('btn-secondary');
+        }
+      }
+      notificationIsLoading = false;
+    })
+    .catch(e => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>加载失败，点击重试';
+      }
+      notificationIsLoading = false;
+      debugError('Failed to load more notifications:', e);
+    });
+}
+
+// 重置通知加载状态（每次打开弹窗时调用）
+function resetNotificationLoadState() {
+  notificationCurrentPage = 1;  // 初始已有第1页（来自 /api/notifications/）
+  notificationIsLoading = false;
+  const btn = document.getElementById('notification-load-more-btn');
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-chevron-down me-1"></i>查看更多';
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-outline-primary');
+  }
+}
+
+// 标记单个通知为已读
+function markNotificationRead(notificationId) {
+  const token = getNavCsrfToken();
+  fetch(`/api/notifications/${notificationId}/read/`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'X-CSRFToken': token,
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+    .then((r) => parseJsonResponse(r))
+    .then(({ ok, data, raw }) => {
+      // 只有后端明确返回 success:true 才 reload，防止 READ COMMITTED 读到旧数据
+      if (!ok || !data || data.success !== true) {
+        debugError('Failed to mark notification read:', raw || data);
+        return;
+      }
+      window.debugLog('Mark notification', notificationId, 'read success:', data.message);
+      loadNotifications();
+      window.updateNotifications();
+    })
+    .catch((e) => debugError('Failed to mark notification read:', e));
+}
+
+// 标记所有通知为已读
+function markAllNotificationsRead() {
+  const token = getNavCsrfToken();
+  fetch('/api/notifications/mark-all-read/', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'X-CSRFToken': token,
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+    .then((r) => parseJsonResponse(r))
+    .then(({ ok, data, raw }) => {
+      if (!ok || !data || data.success !== true) {
+        debugError('Failed to mark all notifications read:', raw || data);
+        return;
+      }
+      window.debugLog('Mark all notifications read success:', data.message);
+      loadNotifications();
+      window.updateNotifications();
+    })
+    .catch((e) => debugError('Failed to mark all notifications read:', e));
+}
 </script>
 

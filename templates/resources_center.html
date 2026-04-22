@@ -1,90 +1,917 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="X-Frame-Options" content="DENY">
+  <meta http-equiv="X-XSS-Protection" content="1; mode=block">
   <title>学习资料中心 - 校园小窝</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // 基础测试 - 验证JavaScript执行
+    console.log('学习资料页面JavaScript开始执行...');
+
+    // 简单的测试
+    console.log('window对象:', typeof window);
+    console.log('document对象:', typeof document);
+
+    // 暂时注释掉OfficePreview对象以测试
+    /*
+    // Office文档预览功能 - 异步加载外部库
+    window.OfficePreview = {
+      // 库加载状态
+      librariesLoaded: false,
+      mammothLoaded: false,
+      xlsxLoaded: false,
+
+      // 初始化 - 异步加载库
+      async init() {
+        if (this.librariesLoaded) return;
+
+        try {
+          // 异步加载mammoth库
+          if (!window.mammoth) {
+            await this.loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js');
+            this.mammothLoaded = true;
+            console.log('✅ Mammoth库加载成功');
+          } else {
+            this.mammothLoaded = true;
+          }
+
+          // 异步加载xlsx库
+          if (!window.XLSX) {
+            await this.loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+            this.xlsxLoaded = true;
+            console.log('✅ XLSX库加载成功');
+          } else {
+            this.xlsxLoaded = true;
+          }
+
+          this.librariesLoaded = true;
+          console.log('✅ Office预览库全部加载完成');
+        } catch (error) {
+          console.warn('⚠️ Office预览库加载失败，但不影响页面基本功能:', error);
+          // 不抛出错误，允许页面继续工作
+        }
+      },
+
+      // 异步加载脚本
+      loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = src;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      },
+      async previewWord(resourceId) {
+        console.log('预览Word文档:', resourceId);
+
+        // 检查库是否已加载
+        if (!this.mammothLoaded) {
+          await this.init();
+          if (!this.mammothLoaded) {
+            Utils.showNotification('Word预览功能不可用，请尝试下载查看', 'warning');
+            return;
+          }
+        }
+
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.innerHTML = `
+          <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-file-word text-primary me-2"></i>Word文档预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div id="word-preview-content" class="office-preview-container" style="min-height: 400px; max-height: 600px; overflow-y: auto; padding: 20px; background: white; border: 1px solid #dee2e6; border-radius: 5px;">
+                  <div class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                      <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="text-muted">正在加载Word文档...</p>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <a href="/api/resources/${resourceId}/content/" class="btn btn-primary" download>
+                  <i class="fas fa-download me-1"></i>下载文档
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+
+        modal.addEventListener('hidden.bs.modal', () => {
+          modal.remove();
+        });
+
+        try {
+          const response = await fetch(`/api/resources/${resourceId}/content/`);
+          if (!response.ok) {
+            throw new Error('文件加载失败');
+          }
+
+          const arrayBuffer = await response.arrayBuffer();
+          const result = await mammoth.convertToHtml({arrayBuffer: arrayBuffer});
+
+          const container = document.getElementById('word-preview-content');
+          container.innerHTML = result.value;
+
+          if (result.messages.length > 0) {
+            console.warn('Word转换警告:', result.messages);
+          }
+        } catch (error) {
+          console.error('Word预览失败:', error);
+          const container = document.getElementById('word-preview-content');
+          container.innerHTML = `
+            <div class="alert alert-danger">
+              <i class="fas fa-exclamation-triangle me-2"></i>
+              预览失败: ${error.message}
+              <br><small>请尝试下载文档后使用Office软件查看</small>
+            </div>
+          `;
+        }
+      },
+
+      async previewExcel(resourceId) {
+        console.log('预览Excel文档:', resourceId);
+
+        // 检查库是否已加载
+        if (!this.xlsxLoaded) {
+          await this.init();
+          if (!this.xlsxLoaded) {
+            Utils.showNotification('Excel预览功能不可用，请尝试下载查看', 'warning');
+            return;
+          }
+        }
+
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.innerHTML = `
+          <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-file-excel text-success me-2"></i>Excel表格预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div id="excel-preview-content" class="office-preview-container" style="max-height: 600px; overflow-y: auto;">
+                  <div class="text-center">
+                    <div class="spinner-border text-success mb-3" role="status">
+                      <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="text-muted">正在加载Excel表格...</p>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <a href="/api/resources/${resourceId}/content/" class="btn btn-success" download>
+                  <i class="fas fa-download me-1"></i>下载表格
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+
+        modal.addEventListener('hidden.bs.modal', () => {
+          modal.remove();
+        });
+
+        try {
+          const response = await fetch(`/api/resources/${resourceId}/content/`);
+          if (!response.ok) {
+            throw new Error('文件加载失败');
+          }
+
+          const arrayBuffer = await response.arrayBuffer();
+          const workbook = XLSX.read(arrayBuffer, {type: 'array'});
+
+          const container = document.getElementById('excel-preview-content');
+          let html = '<div class="excel-preview-wrapper">';
+
+          // 显示所有工作表
+          workbook.SheetNames.forEach((sheetName, index) => {
+            const worksheet = workbook.Sheets[sheetName];
+            const sheetHtml = XLSX.utils.sheet_to_html(worksheet, {id: `excel-table-${index}`});
+
+            html += `
+              <div class="mb-4">
+                <h6 class="text-primary mb-3">${sheetName}</h6>
+                <div class="table-responsive">
+                  ${sheetHtml}
+                </div>
+              </div>
+            `;
+          });
+
+          html += '</div>';
+          container.innerHTML = html;
+
+          // 添加样式
+          const style = document.createElement('style');
+          style.textContent = `
+            .excel-preview-wrapper table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 14px;
+              margin-bottom: 20px;
+            }
+            .excel-preview-wrapper th, .excel-preview-wrapper td {
+              border: 1px solid #ddd;
+              padding: 8px;
+              text-align: left;
+            }
+            .excel-preview-wrapper th {
+              background-color: #f8f9fa;
+              font-weight: bold;
+              position: sticky;
+              top: 0;
+              z-index: 10;
+            }
+            .excel-preview-wrapper tr:nth-child(even) {
+              background-color: #f8f9fa;
+            }
+            .excel-preview-wrapper .table-responsive {
+              max-height: 400px;
+              overflow-y: auto;
+            }
+          `;
+          document.head.appendChild(style);
+
+        } catch (error) {
+          console.error('Excel预览失败:', error);
+          const container = document.getElementById('excel-preview-content');
+          container.innerHTML = `
+            <div class="alert alert-danger">
+              <i class="fas fa-exclamation-triangle me-2"></i>
+              预览失败: ${error.message}
+              <br><small>请尝试下载表格后使用Excel软件查看</small>
+            </div>
+          `;
+        }
+      }
+    };
+    */
+
+    // 测试第一个script标签是否能执行到这里
+    console.log('第一个script标签执行完成');
+  </script>
   <style>
     body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f9f7fe; color:#555;}
-    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;}
+    .card{border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,0.06);border:none;transition:all 0.3s ease;}
+    .card:hover{box-shadow:0 6px 20px rgba(0,0,0,0.1);}
     .badge-round{border-radius:999px;}
-    .badge.active{background-color:#007bff !important; color:white !important;}
+    /* 资源卡片样式 */
+    .resource-card {
+      position: relative;
+      border: none;
+      border-radius: 16px;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+    }
+
+    .resource-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15), 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    .resource-card .card-body {
+      padding: 20px;
+      background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+    }
+
+    .resource-card .card-title {
+      color: #1a202c;
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 8px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .resource-card .card-text {
+      color: #64748b;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      margin: 12px 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 资源类型标签 */
+    .resource-card .badge {
+      background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 20px;
+      box-shadow: 0 2px 4px rgba(102, 126, 234, 0.2);
+    }
+
+    /* 课程标签 */
+    .resource-card .badge.bg-light {
+      background: linear-gradient(45deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #475569;
+      border: 1px solid #e2e8f0;
+      font-weight: 500;
+    }
+
+    /* 统计信息 */
+    .resource-stats {
+      display: flex;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .resource-stats span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .resource-stats i {
+      color: #94a3b8;
+    }
+
+    /* 评分星星 */
+    .rating-stars {
+      color: #fbbf24;
+      font-size: 0.9rem;
+    }
+
+    /* 下载按钮 */
+    .download-btn {
+      background: linear-gradient(45deg, #10b981 0%, #059669 100%);
+      border: none;
+      color: white;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
+    }
+
+    .download-btn:hover {
+      background: linear-gradient(45deg, #059669 0%, #047857 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(16, 185, 129, 0.3);
+    }
+
+    /* 其他按钮 */
+    .like-btn.active, .dislike-btn.active, .favorite-btn.active {
+      background: linear-gradient(45deg, #ef4444 0%, #dc2626 100%);
+      border-color: #dc2626;
+      color: white;
+    }
+
+    .btn-outline-info:hover {
+      background: linear-gradient(45deg, #06b6d4 0%, #0891b2 100%);
+      border-color: #0891b2;
+    }
+
+    /* 筛选区域 */
+    .filter-section {
+      background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    /* 搜索框 */
+    .search-input {
+      position: relative;
+    }
+
+    .search-input .form-control {
+      border-radius: 12px;
+      border: 2px solid #e2e8f0;
+      padding: 10px 45px 10px 16px;
+      font-size: 0.875rem;
+      transition: all 0.2s ease;
+    }
+
+    .search-input .form-control:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .search-icon {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 1rem;
+    }
+
+    /* 类型筛选 */
+    .type-filter .badge {
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 20px;
+    }
+
+    .type-filter .badge:not(.active) {
+      background: linear-gradient(45deg, #f1f5f9 0%, #e2e8f0 100%);
+      color: #64748b;
+    }
+
+    .type-filter .badge.active {
+      background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      box-shadow: 0 2px 4px rgba(102, 126, 234, 0.2);
+    }
+
+    .type-filter .badge:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    /* 上传区域 */
+    .upload-section {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+    }
+
+    /* 空状态 */
+    #empty-state {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border-radius: 20px;
+      padding: 64px 32px;
+      margin: 32px 0;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .empty-icon {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .empty-title {
+      color: #1a202c;
+      font-weight: 600;
+      font-size: 1.25rem;
+    }
+
+    .empty-description {
+      color: #64748b;
+      font-size: 0.875rem;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .empty-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .empty-actions .btn {
+      border-radius: 10px;
+      font-weight: 500;
+      padding: 10px 20px;
+      transition: all 0.2s ease;
+    }
+
+    .empty-actions .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    /* 加载状态 */
+    #loading-state {
+      padding: 80px 32px;
+    }
+
+    .loading-content {
+      max-width: 300px;
+      margin: 0 auto;
+    }
+
+    .loading-spinner {
+      display: block;
+      width: 48px;
+      height: 48px;
+      border: 4px solid #e2e8f0;
+      border-radius: 50%;
+      border-top-color: #667eea;
+      animation: spin 1s ease-in-out infinite;
+      margin: 0 auto 16px;
+    }
+
+    .loading-text {
+      color: #1a202c;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .loading-subtitle {
+      color: #64748b;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 分页样式 */
+    .pagination .page-link {
+      color: #667eea;
+      border-color: #e2e8f0;
+      border-radius: 8px;
+      margin: 0 2px;
+      transition: all 0.2s ease;
+    }
+
+    .pagination .page-link:hover {
+      color: #764ba2;
+      background-color: #f8fafc;
+      border-color: #667eea;
+    }
+
+    .pagination .page-item.active .page-link {
+      background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+      border-color: #667eea;
+      color: white;
+    }
+
+    /* 页面标题样式 */
+    .page-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 32px;
+      border-radius: 16px;
+      margin-bottom: 32px;
+      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.2);
+    }
+
+    .page-title {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+    }
+
+    .page-title i {
+      font-size: 2.5rem;
+      opacity: 0.9;
+    }
+
+    .page-subtitle {
+      font-size: 1rem;
+      opacity: 0.9;
+      font-weight: 400;
+    }
+
+    .header-actions .btn {
+      border-radius: 10px;
+      font-weight: 500;
+      padding: 10px 16px;
+      border: none;
+      transition: all 0.2s ease;
+    }
+
+    .header-actions .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .header-actions .btn-primary {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .header-actions .btn-primary:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .header-actions .btn-outline-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+    }
+
+    .header-actions .btn-outline-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+    }
+
+    .header-actions .btn-outline-info {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+    }
+
+    .header-actions .btn-outline-info:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+    }
+
+    /* 响应式调整 */
+    @media (max-width: 768px) {
+      .page-header {
+        padding: 24px 16px;
+      }
+
+      .page-title {
+        font-size: 1.5rem;
+      }
+
+      .page-title i {
+        font-size: 2rem;
+      }
+
+      .header-actions {
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+      }
+
+      .header-actions .btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .resource-card .card-body {
+        padding: 16px;
+      }
+
+      .filter-section {
+        padding: 16px;
+      }
+
+      .upload-section {
+        padding: 16px;
+      }
+
+      .empty-actions {
+        flex-direction: column;
+      }
+    }
+    .type-filter .badge.active{background-color: #0d6efd; color: white; border-color: #0d6efd;}
+    .type-filter .badge:not(.active){background-color: #f8f9fa; color: #6c757d; border-color: #dee2e6;}
+    .sort-options .form-select{border-radius:8px;}
+    .loading-spinner{display:inline-block; width:20px; height:20px; border:2px solid #f3f3f3; border-radius:50%; border-top-color:#007bff; animation:spin 1s ease-in-out infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .rating-modal .stars{display:flex; gap:5px; margin:10px 0;}
+    .rating-modal .star{cursor:pointer; font-size:24px; color:#ddd; transition:color 0.2s;}
+    .rating-modal .star.active{color:#ffd700;}
+    .report-modal .form-check{margin:8px 0;}
+    .preview-container{min-height:200px; display:flex; align-items:center; justify-content:center;}
+    .preview-container .rating-stars{font-size:14px; color:#ffd700;}
+    .preview-container .file-info-card{background:#f8f9fa; border:1px solid #e9ecef; border-radius:8px;}
+    .preview-container .file-info-card .card-body{padding:1rem;}
+    .preview-container .file-info-card .row{margin:0;}
+    .preview-container .file-info-card .col-6{padding:0.25rem;}
+    .preview-container .text-break{word-break:break-all; word-wrap:break-word;}
+    .preview-container img.zoomed{max-height: none !important; max-width: none !important; width: auto !important; height: auto !important;}
+    .like-btn.active, .dislike-btn.active, .favorite-btn.active {
+      background-color: currentColor !important;
+      border-color: currentColor !important;
+      color: white !important;
+    }
+    .like-btn.active { background-color: #28a745 !important; border-color: #28a745 !important; }
+    .dislike-btn.active { background-color: #dc3545 !important; border-color: #dc3545 !important; }
+    .favorite-btn.active { background-color: #ffc107 !important; border-color: #ffc107 !important; color: #212529 !important; }
   </style>
 </head>
 <body>
   {% include "partials/nav.html" %}
 
+  <!-- 用户信息（隐藏） -->
+  <div id="user-info" data-user-id="{% if user.is_authenticated %}{{ user.id }}{% else %}0{% endif %}" data-username="{% if user.is_authenticated %}{{ user.username }}{% else %}匿名用户{% endif %}" style="display: none;"></div>
+
+  <!-- CSRF Token -->
+  {% csrf_token %}
+
   <div class="container">
-    <div class="row g-3">
-      <div class="col-lg-8">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="d-flex align-items-center gap-2">
-            <h5 class="mb-0"><i class="fa-solid fa-book me-2"></i>学习资料</h5>
-            <div class="d-flex align-items-center gap-2">
-              <input id="search-key" class="form-control form-control-sm" placeholder="搜索课程名/资料标题" style="width:200px;">
-              <button id="btn-search" class="btn btn-outline-secondary btn-sm">搜索</button>
+    <div class="row g-4">
+      <div class="col-lg-10">
+        <!-- 页面标题和主要操作 -->
+        <div class="page-header mb-4">
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="header-content">
+              <h1 class="page-title mb-2">
+                <i class="fas fa-graduation-cap me-3"></i>
+                学习资料中心
+              </h1>
+              <p class="page-subtitle text-muted mb-0">发现优质的学习资源，提升学习效率</p>
+            </div>
+            <div class="header-actions d-flex gap-2">
+              <button id="toggle-upload" class="btn btn-primary">
+                <i class="fas fa-cloud-upload-alt me-2"></i>上传资料
+              </button>
+              {% if user.is_authenticated %}
+              <button id="my-resources" class="btn btn-outline-secondary">
+                <i class="fas fa-user me-2"></i>我的资料
+              </button>
+              {% endif %}
             </div>
           </div>
-          <button id="toggle-upload" class="btn btn-outline-primary btn-sm">我要上传资料</button>
         </div>
 
+        <!-- 搜索和筛选区域 -->
+        <div class="card filter-section mb-4">
+          <div class="card-body">
+            <div class="row g-3">
+              <!-- 搜索 -->
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">搜索资料</label>
+                <div class="d-flex gap-2">
+                  <div class="search-input flex-grow-1">
+                    <input id="search-key" class="form-control form-control-sm" placeholder="搜索课程名/资料标题" style="padding-right:35px;">
+                    <i class="fas fa-search search-icon"></i>
+                  </div>
+                  <button id="btn-search" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-search me-1"></i>搜索
+                  </button>
+                </div>
+              </div>
+
+              <!-- 课程筛选 -->
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">课程名称</label>
+                <select id="filter-course" class="form-select form-select-sm">
+                  <option value="">全部课程</option>
+                  <!-- 课程选项将在这里动态加载 -->
+                </select>
+              </div>
+
+              <!-- 排序 -->
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">排序方式</label>
+                <select id="sort-select" class="form-select form-select-sm">
+                  <option value="newest">最新发布</option>
+                  <option value="downloads">下载最多</option>
+                  <option value="rating">评分最高</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 资料类型筛选 -->
+            <div class="mt-3">
+              <label class="form-label small fw-bold">资料类型</label>
+              <div class="type-filter d-flex flex-wrap gap-1">
+                <span class="badge bg-light text-dark badge-round px-2 py-1 active" data-type="">全部</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="note">📝 笔记</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="exam">📋 真题</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="ppt">📊 课件</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="book">📚 教材</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="video">🎥 视频</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="code">💻 代码</span>
+                <span class="badge bg-light text-dark badge-round px-2 py-1" data-type="other">📦 其他</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结果统计 -->
+        <div class="d-flex justify-content-end mb-3">
+          <div id="result-count" class="text-muted small">共 <span id="total-count">0</span> 个资料</div>
+        </div>
+
+
+        <!-- 资料列表 -->
+        <div id="loading-state" class="text-center" style="display: none;">
+          <div class="loading-content">
+            <div class="loading-spinner mb-3"></div>
+            <h6 class="loading-text mb-2">正在加载学习资料</h6>
+            <p class="loading-subtitle text-muted small">请稍等片刻...</p>
+          </div>
+        </div>
+
+        <div id="res-list" class="row g-3"></div>
+
+        <!-- 分页 -->
+        <div id="pagination" class="d-flex justify-content-center mt-4" style="display: none;">
+          <nav aria-label="资料分页">
+            <ul id="pagination-list" class="pagination pagination-sm">
+              <!-- 分页按钮将在这里动态生成 -->
+            </ul>
+          </nav>
+        </div>
+
+        <!-- 空状态 -->
+        <div id="empty-state" class="text-center" style="display: none;">
+          <div class="empty-state-content">
+            <div class="empty-icon mb-4">
+              <i class="fas fa-graduation-cap fa-4x text-primary opacity-50"></i>
+            </div>
+            <h5 class="empty-title mb-3">暂无相关学习资料</h5>
+            <p class="empty-description mb-4">没有找到符合条件的资料，试试调整搜索条件或上传一些学习资料吧！</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary me-2" onclick="document.getElementById('toggle-upload').click()">
+                <i class="fas fa-cloud-upload-alt me-1"></i>上传资料
+              </button>
+              <button class="btn btn-outline-secondary" onclick="document.getElementById('search-key').focus()">
+                <i class="fas fa-search me-1"></i>调整搜索
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-2">
+        <!-- 资料统计 -->
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="mb-3"><i class="fas fa-chart-bar me-2 text-info"></i>资料统计</h6>
+            <div class="text-center mb-2">
+              <div class="h5 mb-0 text-primary" id="stats-total">0</div>
+              <small class="text-muted">总资料</small>
+            </div>
+            <div class="text-center">
+              <div class="h5 mb-0 text-success" id="stats-downloads">0</div>
+              <small class="text-muted">总下载</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- 上传资料 -->
         <div id="upload-box" class="card mb-3" style="display:none;">
           <div class="card-body">
-            <h5 class="card-title mb-3"><i class="fa-solid fa-upload me-2"></i>上传学习资料</h5>
+            <h6 class="card-title mb-3"><i class="fa-solid fa-upload me-2"></i>上传学习资料</h6>
             <div class="mb-2">
               <label class="form-label small text-muted">选择上传方式</label>
-              <div class="btn-group btn-group-sm w-100" role="group">
+              <div class="btn-group-vertical btn-group-sm w-100" role="group">
                 <input type="radio" class="btn-check" id="upload-file" name="upload-type" autocomplete="off" checked>
                 <label class="btn btn-outline-primary btn-sm" for="upload-file">上传文件</label>
                 <input type="radio" class="btn-check" id="upload-link" name="upload-type" autocomplete="off">
                 <label class="btn btn-outline-primary btn-sm" for="upload-link">网盘链接</label>
               </div>
             </div>
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <input id="up-title" class="form-control form-control-sm" placeholder="资料标题">
-              </div>
-              <div class="col-md-6">
-                <input id="up-course" class="form-control form-control-sm" placeholder="课程名称">
-              </div>
+            <div class="mb-2">
+              <input id="up-title" class="form-control form-control-sm" placeholder="资料标题">
+            </div>
+            <div class="mb-2">
+              <select id="up-course" class="form-select form-select-sm">
+                <option value="">请选择课程</option>
+                <!-- 课程选项将在这里动态加载 -->
+              </select>
             </div>
             <select id="up-type" class="form-select form-select-sm mb-2">
-              <option value="note">笔记</option>
-              <option value="exam">真题</option>
-              <option value="ppt">课件</option>
-              <option value="other">其他</option>
+              <option value="note">📝 笔记</option>
+              <option value="exam">📋 真题</option>
+              <option value="ppt">📊 课件</option>
+              <option value="book">📚 教材</option>
+              <option value="video">🎥 视频</option>
+              <option value="code">💻 代码</option>
+              <option value="other">📦 其他</option>
             </select>
             <div id="file-upload-area" class="mb-2">
               <input type="file" id="up-file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar">
-              <div class="form-text small">支持PDF、Word、PPT、压缩包等格式</div>
+              <div class="form-text small">支持PDF、Word、PPT等格式</div>
             </div>
             <div id="link-upload-area" class="mb-2" style="display: none;">
-              <input id="up-link" class="form-control form-control-sm" placeholder="下载链接/网盘地址">
+              <input id="up-link" class="form-control form-control-sm" placeholder="下载链接">
             </div>
-            <textarea id="up-desc" class="form-control form-control-sm mb-2" rows="2" placeholder="资料描述（可选）"></textarea>
-            <div class="d-flex justify-content-end">
+            <textarea id="up-desc" class="form-control form-control-sm mb-2" rows="2" placeholder="资料描述"></textarea>
+            <div class="d-flex justify-content-center">
               <button id="btn-upload" class="btn btn-primary btn-sm">上传</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="res-list"></div>
-      </div>
-
-      <div class="col-lg-4">
-        <div class="card mb-3">
-          <div class="card-body">
-            <h6 class="mb-2">按课程筛选</h6>
-            <select id="filter-course" class="form-select form-select-sm mb-2"></select>
-            <h6 class="mb-2">资料类型</h6>
-            <div>
-              <span class="badge bg-light text-muted badge-round me-1 active" data-type="">全部</span>
-              <span class="badge bg-light text-muted badge-round me-1" data-type="note">笔记</span>
-              <span class="badge bg-light text-muted badge-round me-1" data-type="exam">真题</span>
-              <span class="badge bg-light text-muted badge-round me-1" data-type="ppt">课件</span>
-              <span class="badge bg-light text-muted badge-round me-1" data-type="other">其他</span>
             </div>
           </div>
         </div>
@@ -93,142 +920,2114 @@
   </div>
 
   <script>
-    const api = {
-      list: "/api/resources/",
-      create: "/api/resources/create/",
-      upload: "/api/resources/upload/",
-      courses: "/api/resources/courses/",
+    // ============ 配置和工具函数 ============
+    const CONFIG = {
+      API: {
+        list: "/api/resources/",
+        create: "/api/resources/create/",
+        upload: "/api/resources/upload/",
+        courses: "/api/resources/courses/",
+        download: "/api/resources/{id}/download/",
+        preview: "/api/resources/{id}/preview/",
+        file: "/api/resources/{id}/file/",
+        like: "/api/resources/{id}/like/",
+        dislike: "/api/resources/{id}/dislike/",
+        favorite: "/api/resources/{id}/favorite/",
+        rate: "/api/resources/{id}/rate/",
+        report: "/api/resources/{id}/report/",
+        myList: "/api/resources/my/list/",
+        myFavorites: "/api/resources/my/favorites/",
+        userManage: "/api/resources/{id}/manage/"
+      },
+      ITEMS_PER_PAGE: 12,
+      TYPES: {
+        'note': { icon: '📝', name: '笔记' },
+        'exam': { icon: '📋', name: '真题' },
+        'ppt': { icon: '📊', name: '课件' },
+        'book': { icon: '📚', name: '教材' },
+        'video': { icon: '🎥', name: '视频' },
+        'code': { icon: '💻', name: '代码' },
+        'other': { icon: '📦', name: '其他' }
+      }
     };
 
-    let allRes=[];
-    let currentType="";
+    // ============ 敏感词相关 ============
+    let sensitiveWords = [];
 
-    const renderList=(list=[])=>{
-      const box=document.getElementById("res-list");
-      if(!list.length){box.innerHTML='<div class="text-muted small">暂无资料</div>';return;}
-      box.innerHTML=list.map(r=>`
-        <div class="card mb-2">
-          <div class="card-body">
-            <div class="d-flex justify-content-between mb-1">
-              <div>
-                <strong>${r.title}</strong>
-                <span class="badge bg-light text-muted badge-round ms-2">${r.course}</span>
-              </div>
-              <small class="text-muted">${r.time}</small>
-            </div>
-            <div class="small text-muted mb-1">类型：${r.type_name}</div>
-            <a href="${r.link}" target="_blank" class="btn btn-sm btn-outline-primary">查看/下载</a>
-          </div>
-        </div>`).join("");
-    };
-
-    async function loadAll(){
-      try{
-        const [rRes,cRes]=await Promise.all([fetch(api.list),fetch(api.courses)]);
-        allRes=await rRes.json().catch(()=>[]);
-        const courses=await cRes.json().catch(()=>[]);
-        renderList(allRes);
-        document.getElementById("filter-course").innerHTML='<option value="">全部课程</option>'+courses.map(c=>`<option value="${c}">${c}</option>`).join("");
-      }catch(e){console.warn(e);}
+    // 加载敏感词列表
+    async function loadSensitiveWords() {
+      try {
+        const res = await fetch('/api/sensitive-words/', { credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          sensitiveWords = data.words || [];
+          console.log(`✅ 资料中心加载了 ${sensitiveWords.length} 个敏感词`);
+        }
+      } catch (e) {
+        console.warn('加载敏感词失败:', e);
+        sensitiveWords = [];
+      }
     }
 
-    document.getElementById("btn-search").addEventListener("click",()=>{
-      const k=document.getElementById("search-key").value.trim();
-      const course=document.getElementById("filter-course").value;
-      let list=[...allRes];
-      if(k) list=list.filter(r=>r.title.includes(k)||r.course.includes(k));
-      if(course) list=list.filter(r=>r.course===course);
-      if(currentType) list=list.filter(r=>r.type===currentType);
-      renderList(list);
-    });
+    // 检查内容是否包含敏感词
+    function checkSensitiveWords(content) {
+      if (!sensitiveWords.length) return [];
+      const found = [];
+      for (const word of sensitiveWords) {
+        if (content.toLowerCase().includes(word.toLowerCase())) {
+          found.push(word);
+        }
+      }
+      return found;
+    }
 
-    document.querySelectorAll('[data-type]').forEach(b=>{
-      b.addEventListener("click",function(){
-        // 移除其他active状态
-        document.querySelectorAll('[data-type]').forEach(btn=>btn.classList.remove('active'));
-        // 添加当前active状态
-        this.classList.add('active');
-        // 筛选
-        currentType=this.getAttribute("data-type");
-        document.getElementById("btn-search").click();
-      });
-    });
+    // 用户信息
+    const User = {
+      id: parseInt(document.getElementById('user-info').dataset.userId) || 0,
+      username: document.getElementById('user-info').dataset.username || '匿名用户',
+      isAuthenticated: function() {
+        return this.id > 0;
+      },
+      updateFromProfile: function(profile) {
+        if (profile && profile.id) {
+          this.id = profile.id;
+          this.username = profile.username;
+          console.log('User object updated from profile:', this.id, this.username);
+        }
+      }
+    };
 
-    // 上传方式切换
-    document.getElementById("upload-file").addEventListener("change", function(){
-      document.getElementById("file-upload-area").style.display = "block";
-      document.getElementById("link-upload-area").style.display = "none";
-    });
-    document.getElementById("upload-link").addEventListener("change", function(){
-      document.getElementById("file-upload-area").style.display = "none";
-      document.getElementById("link-upload-area").style.display = "block";
-    });
+    // 工具函数
+    const Utils = {
+      getCSRFToken() {
+        let token = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!token) {
+          const csrfCookie = document.cookie.split(';').find(cookie => cookie.trim().startsWith('csrftoken='));
+          if (csrfCookie) {
+            token = csrfCookie.split('=')[1];
+          }
+        }
+        return token || '';
+      },
 
-    document.getElementById("btn-upload").addEventListener("click",async()=>{
-      const title=document.getElementById("up-title").value.trim();
-      const course=document.getElementById("up-course").value.trim();
-      const type=document.getElementById("up-type").value;
-      const desc=document.getElementById("up-desc").value.trim();
+      formatTime(dateString) {
+        if (!dateString) return '未知时间';
+        try {
+          const date = new Date(dateString);
+          const now = new Date();
+          const diff = now - date;
 
-      if(!title||!course) return alert("请填写标题和课程名称");
+          if (diff < 60000) return '刚刚';
+          if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
+          if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
+          if (diff < 2592000000) return `${Math.floor(diff / 86400000)}天前`;
 
-      const isFileUpload = document.getElementById("upload-file").checked;
-      let formData = new FormData();
-      formData.append("title", title);
-      formData.append("course", course);
-      formData.append("type", type);
-      formData.append("description", desc);
+          return date.toLocaleDateString('zh-CN');
+        } catch (e) {
+          return '未知时间';
+        }
+      },
 
-      if(isFileUpload){
-        const fileInput = document.getElementById("up-file");
-        if(!fileInput.files[0]) return alert("请选择要上传的文件");
-        formData.append("file", fileInput.files[0]);
-      }else{
-        const link = document.getElementById("up-link").value.trim();
-        if(!link) return alert("请填写下载链接");
-        formData.append("link", link);
+      showNotification(message, type = 'info') {
+        // 创建通知元素
+        const notification = document.createElement('div');
+        notification.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        notification.innerHTML = `
+          <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-triangle' : 'info-circle'} me-2"></i>
+          ${message}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(notification);
+
+        // 3秒后自动消失
+        setTimeout(() => {
+          if (notification.parentNode) {
+            notification.remove();
+          }
+        }, 3000);
+      },
+
+      renderStars(rating) {
+        const fullStars = Math.floor(rating);
+        const hasHalfStar = rating % 1 >= 0.5;
+        const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+
+        return '★'.repeat(fullStars) +
+               (hasHalfStar ? '☆' : '') +
+               '☆'.repeat(emptyStars);
+      }
+    };
+
+    /** 资料预览弹窗内复制网盘链接（全局 onclick）；勿在页面 script 内的字符串里写闭合的 script 结束标签，否则会截断解析 */
+    function copyPreviewLink() {
+      const input = document.getElementById('preview-link-input');
+      if (!input) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(() => {
+          alert('链接已复制到剪贴板！');
+        }).catch(() => {
+          input.select();
+          document.execCommand('copy');
+          alert('链接已复制到剪贴板！');
+        });
+      } else {
+        input.select();
+        document.execCommand('copy');
+        alert('链接已复制到剪贴板！');
+      }
+    }
+
+    // ============ 状态管理 ============
+    const State = {
+      allResources: [],
+      filteredResources: [],
+      currentPage: 1,
+      totalPages: 1,
+      currentType: '',
+      currentCourse: '',
+      currentSearch: '',
+      currentSort: 'newest',
+      filterTimeout: null,
+
+      updateResources(resources) {
+        this.allResources = resources;
+        this.filterAndSortResources();
+      },
+
+      filterAndSortResources() {
+        // 防抖处理，避免频繁调用
+        if (this.filterTimeout) {
+          clearTimeout(this.filterTimeout);
+        }
+        this.filterTimeout = setTimeout(() => {
+          this._doFilterAndSort();
+        }, 100);
+      },
+
+      _doFilterAndSort() {
+        let filtered = [...this.allResources];
+
+        // 类型筛选
+        if (this.currentType) {
+          filtered = filtered.filter(r => r.type === this.currentType);
+        }
+
+        // 课程筛选
+        if (this.currentCourse) {
+          filtered = filtered.filter(r => r.course_id === parseInt(this.currentCourse));
+        }
+
+        // 搜索筛选
+        if (this.currentSearch) {
+          const search = this.currentSearch.toLowerCase();
+          filtered = filtered.filter(r =>
+            r.title.toLowerCase().includes(search) ||
+            r.course.toLowerCase().includes(search) ||
+            (r.description && r.description.toLowerCase().includes(search))
+          );
+        }
+
+        // 排序
+        filtered.sort((a, b) => {
+          if (this.currentSort === 'downloads') {
+            return b.downloads - a.downloads;
+          } else if (this.currentSort === 'rating') {
+            return b.rating - a.rating;
+          } else { // newest
+            return new Date(b.created_at) - new Date(a.created_at);
+          }
+        });
+
+        this.filteredResources = filtered;
+        this.totalPages = Math.ceil(filtered.length / CONFIG.ITEMS_PER_PAGE);
+        this.currentPage = 1;
+
+        this.renderCurrentPage();
+        this.updateStats();
+      },
+
+      renderCurrentPage() {
+        const start = (this.currentPage - 1) * CONFIG.ITEMS_PER_PAGE;
+        const end = start + CONFIG.ITEMS_PER_PAGE;
+        const pageResources = this.filteredResources.slice(start, end);
+
+        ResourceRenderer.renderList(pageResources);
+        PaginationRenderer.render(this.currentPage, this.totalPages);
+      },
+
+      updateStats() {
+        const totalCount = this.filteredResources.length;
+        const totalDownloads = this.filteredResources.reduce((sum, r) => sum + r.downloads, 0);
+
+        document.getElementById('total-count').textContent = totalCount;
+        document.getElementById('stats-total').textContent = this.allResources.length;
+        document.getElementById('stats-downloads').textContent = this.allResources.reduce((sum, r) => sum + r.downloads, 0);
+      }
+    };
+
+    // ============ API管理 ============
+    const API = {
+      async get(endpoint, params = {}) {
+        // 构建完整的URL
+        let url = endpoint.startsWith('http') ? endpoint : window.location.origin + endpoint;
+
+        // 添加时间戳防止缓存
+        const timestamp = new Date().getTime();
+        params._t = timestamp;
+
+        // 添加查询参数
+        const paramStrings = [];
+        Object.keys(params).forEach(key => {
+          if (params[key] !== null && params[key] !== undefined && params[key] !== '') {
+            paramStrings.push(`${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`);
+          }
+        });
+
+        if (paramStrings.length > 0) {
+          url += (url.includes('?') ? '&' : '?') + paramStrings.join('&');
+        }
+
+        console.log('API GET request:', url);
+
+        try {
+          const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',  // 强制不使用缓存
+            headers: {
+              'Accept': 'application/json',
+            }
+          });
+
+          console.log('API response status:', response.status);
+
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error('API Error response body:', errorText);
+            // 将响应体包含到 Error.message 中，前端 catch 能看到具体后端返回内容
+            throw new Error(`HTTP ${response.status}: ${response.statusText} - ${errorText}`);
+          }
+
+          const data = await response.json();
+          console.log('API response data:', data);
+          return data;
+
+        } catch (error) {
+          console.error('API request failed:', error);
+          throw error;
+        }
+      },
+
+      async post(endpoint, data, isFormData = false) {
+        const headers = {};
+        if (!isFormData) {
+          headers['Content-Type'] = 'application/json';
+          headers['X-CSRFToken'] = Utils.getCSRFToken();
+        }
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: headers,
+          body: isFormData ? data : JSON.stringify(data),
+          credentials: 'same-origin',
+          cache: 'no-store'  // 强制不使用缓存
+        });
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.json();
+      },
+
+      async delete(endpoint) {
+        const response = await fetch(endpoint, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+            'X-CSRFToken': Utils.getCSRFToken(),
+          },
+          credentials: 'same-origin'
+        });
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const text = await response.text();
+        try {
+          return JSON.parse(text);
+        } catch {
+          return { success: true };
+        }
+      }
+    };
+
+    // ============ 资料渲染器 ============
+    const ResourceRenderer = {
+      isRendering: false,
+
+      renderList(resources) {
+        console.log('开始渲染列表，资源数量:', resources ? resources.length : 0);
+
+        // 防止并发渲染
+        if (this.isRendering) {
+          console.warn('⚠️ 正在渲染中，跳过本次渲染请求');
+          return;
+        }
+        this.isRendering = true;
+
+        try {
+          const container = document.getElementById('res-list');
+          const loadingState = document.getElementById('loading-state');
+          const emptyState = document.getElementById('empty-state');
+          const pagination = document.getElementById('pagination');
+
+          if (!container) {
+            console.error('❌ res-list 容器不存在');
+            this.isRendering = false;
+            return;
+          }
+
+          // 隐藏加载状态
+          if (loadingState) {
+            loadingState.style.display = 'none';
+          }
+
+          // 处理空数据
+          if (!resources || resources.length === 0) {
+            console.log('没有资源数据，显示空状态');
+            container.innerHTML = '';
+            if (emptyState) emptyState.style.display = 'block';
+            if (pagination) pagination.style.display = 'none';
+            this.isRendering = false;
+            return;
+          }
+
+          // 隐藏空状态
+          if (emptyState) emptyState.style.display = 'none';
+
+          // 显示分页（如果需要）
+          if (pagination) {
+            pagination.style.display = State.totalPages > 1 ? 'block' : 'none';
+          }
+
+          // 渲染资源卡片
+          console.log('开始渲染', resources.length, '个资源卡片');
+          const html = resources.map(resource => this.renderResourceCard(resource)).join('');
+          container.innerHTML = html;
+          console.log('渲染完成');
+
+        } catch (error) {
+          console.error('渲染列表时出错:', error);
+          console.error('错误堆栈:', error.stack);
+
+          // 显示错误信息
+          const container = document.getElementById('res-list');
+          if (container) {
+            container.innerHTML = `
+              <div class="col-12">
+                <div class="alert alert-danger">
+                  <i class="fas fa-exclamation-triangle me-2"></i>
+                  渲染出错: ${error.message}
+                </div>
+              </div>
+            `;
+          }
+        } finally {
+          this.isRendering = false;
+        }
+      },
+
+      renderResourceCard(resource) {
+        const typeInfo = CONFIG.TYPES[resource.type] || CONFIG.TYPES.other;
+        const downloadUrl = resource.has_file ? resource.link : (resource.has_link ? resource.link : '#');
+        const canDownload = resource.has_file || resource.has_link;
+
+        return `
+          <div class="col-md-6 col-lg-4 mb-4">
+            <div class="resource-card h-100" data-resource-id="${resource.id}">
+              <div class="card-body d-flex flex-column h-100">
+                <!-- 头部信息 -->
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                  <div class="flex-grow-1 me-2">
+                    <h6 class="card-title mb-2" title="${resource.title}">
+                      ${resource.title}
+                    </h6>
+                    <div class="d-flex gap-2 flex-wrap">
+                      <span class="badge">
+                        ${typeInfo.icon} ${resource.type_name}
+                      </span>
+                      <span class="badge bg-light">
+                        <i class="fas fa-graduation-cap me-1"></i>${resource.course}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 描述内容 -->
+                ${resource.description ? `
+                  <p class="card-text mb-3">
+                    ${resource.description}
+                  </p>
+                ` : '<div class="mb-3 flex-grow-1"></div>'}
+
+                <!-- 统计信息 -->
+                <div class="resource-stats mt-auto">
+                  <span><i class="fas fa-download"></i>${resource.downloads}</span>
+                  <span><i class="fas fa-eye"></i>${resource.views}</span>
+                  ${resource.rating_count > 0 ? `
+                    <span class="rating-stars">${Utils.renderStars(resource.rating)}</span>
+                    <span class="text-muted small">(${resource.rating_count})</span>
+                  ` : ''}
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="d-flex gap-2 mt-3">
+                  ${canDownload ? `
+                    <button class="btn download-btn btn-sm flex-grow-1" onclick="ResourceManager.downloadResource(${resource.id})">
+                      <i class="fas fa-download me-1"></i>下载
+                    </button>
+                  ` : `
+                    <button class="btn btn-outline-secondary btn-sm flex-grow-1" disabled>
+                      <i class="fas fa-lock me-1"></i>暂无下载
+                    </button>
+                  `}
+
+                  <button class="btn btn-outline-info btn-sm" onclick="console.log('点击预览按钮，资源ID:', ${resource.id}, '标题:', '${resource.title}'); ResourceManager.previewResource(${resource.id})" title="预览资料">
+                    <i class="fas fa-eye"></i>
+                  </button>
+
+                  ${User.isAuthenticated() ? `
+                    <div class="btn-group" role="group">
+                      <button class="btn btn-outline-success btn-sm like-btn ${resource.user_liked ? 'active' : ''}" onclick="ResourceManager.likeResource(${resource.id})" title="点赞">
+                        <i class="fas fa-thumbs-up"></i>
+                      </button>
+                      <button class="btn btn-outline-danger btn-sm dislike-btn ${resource.user_disliked ? 'active' : ''}" onclick="ResourceManager.dislikeResource(${resource.id})" title="点踩">
+                        <i class="fas fa-thumbs-down"></i>
+                      </button>
+                      <button class="btn btn-outline-warning btn-sm favorite-btn ${resource.user_favorited ? 'active' : ''}" onclick="ResourceManager.favoriteResource(${resource.id})" title="收藏">
+                        <i class="fas fa-star"></i>
+                      </button>
+                    </div>
+                  ` : `
+                    <button class="btn btn-outline-secondary btn-sm" onclick="Utils.showNotification('请先登录', 'warning')" title="需要登录">
+                      <i class="fas fa-sign-in-alt"></i>
+                    </button>
+                  `}
+                </div>
+
+                <!-- 更多操作下拉菜单 -->
+                <div class="dropdown mt-2">
+                  <button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fas fa-ellipsis-h me-1"></i>更多操作
+                  </button>
+                  <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#" onclick="ResourceManager.rateResource(${resource.id})">
+                      <i class="fas fa-star me-2"></i>评价资料
+                    </a></li>
+                    <li><a class="dropdown-item" href="#" onclick="ResourceManager.reportResource(${resource.id})">
+                      <i class="fas fa-flag me-2"></i>举报资料
+                    </a></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    };
+
+    // ============ 分页渲染器 ============
+    const PaginationRenderer = {
+      render(currentPage, totalPages) {
+        const container = document.getElementById('pagination-list');
+
+        if (totalPages <= 1) {
+          container.innerHTML = '';
+          return;
+        }
+
+        let html = '';
+
+        // 上一页
+        if (currentPage > 1) {
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="State.currentPage=${currentPage-1}; State.renderCurrentPage()">上一页</a></li>`;
+        }
+
+        // 页码
+        const startPage = Math.max(1, currentPage - 2);
+        const endPage = Math.min(totalPages, currentPage + 2);
+
+        if (startPage > 1) {
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="State.currentPage=1; State.renderCurrentPage()">1</a></li>`;
+          if (startPage > 2) {
+            html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+          }
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+          const activeClass = i === currentPage ? ' active' : '';
+          html += `<li class="page-item${activeClass}"><a class="page-link" href="#" onclick="State.currentPage=${i}; State.renderCurrentPage()">${i}</a></li>`;
+        }
+
+        if (endPage < totalPages) {
+          if (endPage < totalPages - 1) {
+            html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+          }
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="State.currentPage=${totalPages}; State.renderCurrentPage()">${totalPages}</a></li>`;
+        }
+
+        // 下一页
+        if (currentPage < totalPages) {
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="State.currentPage=${currentPage+1}; State.renderCurrentPage()">下一页</a></li>`;
+        }
+
+        container.innerHTML = html;
+      }
+    };
+
+    // ============ 资源管理器 ============
+    const ResourceManager = {
+      async loadAll() {
+        console.log('🔄 loadAll() 方法被调用');
+        console.log('DEBUG State before clearing:', {
+          currentCourse: State.currentCourse,
+          currentType: State.currentType,
+          currentSearch: State.currentSearch,
+          currentSort: State.currentSort
+        });
+
+        // 强制清除所有筛选状态，确保API调用没有查询参数
+        State.currentCourse = '';
+        State.currentType = '';
+        State.currentSearch = '';
+        State.currentSort = 'newest';
+
+        try {
+          console.log('开始加载资料...');
+
+          // 检查必要的DOM元素
+          const loadingState = document.getElementById('loading-state');
+          if (!loadingState) {
+            console.error('❌ loading-state 元素不存在');
+            return;
+          }
+          loadingState.style.display = 'block';
+
+          console.log('正在加载资料列表...');
+          console.log('API配置:', CONFIG);
+          console.log('API路径:', CONFIG.API.list);
+
+          const resourcesRes = await API.get(CONFIG.API.list);
+          console.log('✅ 资料API响应成功:', resourcesRes);
+
+          console.log('正在加载课程列表...');
+          console.log('API路径:', CONFIG.API.courses);
+          const coursesRes = await API.get(CONFIG.API.courses);
+          console.log('✅ 课程API响应成功:', coursesRes);
+
+          const resources = resourcesRes.resources || [];
+          const departments = coursesRes.departments || [];
+
+          // 检查重复资源
+          const resourceIds = resources.map(r => r.id);
+          const uniqueIds = new Set(resourceIds);
+          if (resourceIds.length !== uniqueIds.size) {
+            console.warn('⚠️ 检测到重复资源ID:', resourceIds.length - uniqueIds.size, '个重复');
+            // 去重
+            const seen = new Set();
+            const uniqueResources = resources.filter(r => {
+              if (seen.has(r.id)) {
+                console.warn('移除重复资源:', r.title, r.id);
+                return false;
+              }
+              seen.add(r.id);
+              return true;
+            });
+            console.log('去重后资源数量:', uniqueResources.length);
+          }
+
+          // 统计课程总数
+          let totalCourses = 0;
+          departments.forEach(dept => totalCourses += dept.courses.length);
+
+          console.log('📊 解析完成 - 资料数量:', resources.length, '专业数量:', departments.length, '课程总数:', totalCourses);
+
+          console.log('更新State...');
+          State.updateResources(resources);
+          console.log('更新课程筛选...');
+          this.updateCourseFilter(departments);
+          this.updateUploadCourseSelect(departments);
+
+          loadingState.style.display = 'none';
+          console.log('🎉 资料加载完成');
+        } catch (error) {
+          console.error('❌ 加载资料失败:', error);
+          console.error('错误详情:', error.message);
+          console.error('错误类型:', error.constructor.name);
+          console.error('错误堆栈:', error.stack);
+
+          const loadingState = document.getElementById('loading-state');
+          if (loadingState) {
+            loadingState.style.display = 'none';
+          }
+
+          Utils.showNotification('加载资料失败，请稍后重试', 'error');
+        }
+      },
+
+      updateCourseFilter(departments) {
+        const select = document.getElementById('filter-course');
+        let html = '<option value="">全部课程</option>';
+
+        departments.forEach(department => {
+          // 添加专业分组标签
+          html += `<optgroup label="${department.name}">`;
+          department.courses.forEach(course => {
+            html += `<option value="${course.id}">${course.name}</option>`;
+          });
+          html += '</optgroup>';
+        });
+
+        select.innerHTML = html;
+      },
+
+      updateUploadCourseSelect(departments) {
+        const select = document.getElementById('up-course');
+        let html = '<option value="">请选择课程</option>';
+
+        departments.forEach(department => {
+          // 添加专业分组标签
+          html += `<optgroup label="${department.name}">`;
+          department.courses.forEach(course => {
+            html += `<option value="${course.id}">${course.name}</option>`;
+          });
+          html += '</optgroup>';
+        });
+
+        select.innerHTML = html;
+      },
+
+      async downloadResource(resourceId) {
+        try {
+          const result = await API.post(CONFIG.API.download.replace('{id}', resourceId), {});
+
+          // 检查是否是网盘链接类型的资源
+          if (result.is_link_only && result.open_url) {
+            // 网盘链接 - 复制到剪贴板
+            Utils.showNotification('正在复制网盘链接...', 'info');
+            
+            // 复制链接到剪贴板
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(result.link_text || result.open_url);
+              Utils.showNotification('网盘链接已复制到剪贴板！', 'success');
+            } else {
+              // 降级方案
+              const textArea = document.createElement('textarea');
+              textArea.value = result.link_text || result.open_url;
+              textArea.style.position = 'fixed';
+              textArea.style.left = '-9999px';
+              document.body.appendChild(textArea);
+              textArea.select();
+              document.execCommand('copy');
+              document.body.removeChild(textArea);
+              Utils.showNotification('网盘链接已复制到剪贴板！', 'success');
+            }
+            
+            // 可选：直接在新窗口打开链接
+            if (confirm('链接已复制！是否在新窗口打开网盘？')) {
+              window.open(result.open_url, '_blank');
+            }
+            return;
+          }
+
+          Utils.showNotification('开始下载...', 'success');
+
+          // 如果有下载链接，直接下载
+          if (result.download_url) {
+            const link = document.createElement('a');
+            link.href = result.download_url;
+            link.download = ''; // 让浏览器决定文件名
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          }
+        } catch (error) {
+          console.error('下载失败:', error);
+          Utils.showNotification('下载失败，请稍后重试', 'error');
+        }
+      },
+
+      async previewResource(resourceId) {
+        try {
+          console.log('=== 开始预览资源 ===');
+          console.log('资源ID:', resourceId);
+
+          // 从State.allResources中查找资源
+          const resource = State.allResources.find(r => r.id === resourceId);
+          console.log('找到的资源:', resource);
+
+          if (!resource) {
+            console.log('错误：资源在本地列表中不存在，ID:', resourceId);
+            Utils.showNotification('资料不存在', 'error');
+            return;
+          }
+
+          // 调用预览API获取预览内容
+          const apiUrl = `/api/resources/${resourceId}/preview/`;
+          console.log('正在调用预览API:', apiUrl);
+
+          const previewData = await API.get(apiUrl);
+          console.log('预览数据:', previewData);
+
+          // 显示预览模态框
+          this.showPreviewModal(resource, previewData);
+        } catch (error) {
+          console.error('=== 预览失败 ===');
+          console.error('错误对象:', error);
+
+          if (error.message && error.message.includes('401')) {
+            Utils.showNotification('请先登录后再预览资料', 'error');
+          } else if (error.message && error.message.includes('404')) {
+            Utils.showNotification('资料不存在', 'error');
+          } else if (error.message && error.message.includes('500')) {
+            Utils.showNotification('服务器内部错误，请稍后重试', 'error');
+          } else {
+            Utils.showNotification(`预览失败: ${error.message}`, 'error');
+          }
+        }
+      },
+
+      async likeResource(resourceId) {
+        try {
+          console.log('开始点赞资源:', resourceId);
+          console.log('API路径:', CONFIG.API.like.replace('{id}', resourceId));
+          console.log('用户是否已登录:', User.isAuthenticated());
+
+          if (!User.isAuthenticated()) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+            return;
+          }
+
+          const result = await API.post(CONFIG.API.like.replace('{id}', resourceId), {});
+          console.log('点赞API响应:', result);
+
+          Utils.showNotification(
+            result.action === 'liked' ? '已点赞' : '已取消点赞',
+            'success'
+          );
+
+          // 更新按钮状态和计数
+          this.updateResourceStats(resourceId, result);
+        } catch (error) {
+          console.error('点赞失败:', error);
+          console.error('错误详情:', error.message);
+          console.error('错误响应:', error.response || '无响应数据');
+
+          if (error.response && error.response.status === 401) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+          } else {
+            Utils.showNotification('操作失败，请稍后重试', 'error');
+          }
+        }
+      },
+
+      async dislikeResource(resourceId) {
+        try {
+          console.log('开始点踩资源:', resourceId);
+          console.log('API路径:', CONFIG.API.dislike.replace('{id}', resourceId));
+          console.log('用户是否已登录:', User.isAuthenticated());
+
+          if (!User.isAuthenticated()) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+            return;
+          }
+
+          const result = await API.post(CONFIG.API.dislike.replace('{id}', resourceId), {});
+          console.log('点踩API响应:', result);
+
+          Utils.showNotification(
+            result.action === 'disliked' ? '已点踩' : '已取消点踩',
+            'success'
+          );
+
+          // 更新按钮状态和计数
+          this.updateResourceStats(resourceId, result);
+        } catch (error) {
+          console.error('点踩失败:', error);
+          console.error('错误详情:', error.message);
+          console.error('错误响应:', error.response || '无响应数据');
+
+          if (error.response && error.response.status === 401) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+          } else {
+            Utils.showNotification('操作失败，请稍后重试', 'error');
+          }
+        }
+      },
+
+      async favoriteResource(resourceId) {
+        try {
+          console.log('开始收藏资源:', resourceId);
+          console.log('API路径:', CONFIG.API.favorite.replace('{id}', resourceId));
+          console.log('用户是否已登录:', User.isAuthenticated());
+
+          if (!User.isAuthenticated()) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+            return;
+          }
+
+          const result = await API.post(CONFIG.API.favorite.replace('{id}', resourceId), {});
+          console.log('收藏API响应:', result);
+
+          Utils.showNotification(
+            result.action === 'favorited' ? '已收藏' : '已取消收藏',
+            'success'
+          );
+
+          // 更新按钮状态和计数
+          this.updateResourceStats(resourceId, result);
+        } catch (error) {
+          console.error('收藏失败:', error);
+          console.error('错误详情:', error.message);
+          console.error('错误响应:', error.response || '无响应数据');
+
+          if (error.response && error.response.status === 401) {
+            Utils.showNotification('请先登录后再进行操作', 'error');
+          } else {
+            Utils.showNotification('操作失败，请稍后重试', 'error');
+          }
+        }
+      },
+
+      updateResourceStats(resourceId, stats) {
+        // 更新资源在State中的统计数据
+        const resource = State.allResources.find(r => r.id === resourceId);
+        if (resource) {
+          if (stats.likes !== undefined) resource.likes = stats.likes;
+          if (stats.dislikes !== undefined) resource.dislikes = stats.dislikes;
+          if (stats.favorites !== undefined) resource.favorites = stats.favorites;
+
+          // 更新用户的互动状态
+          if (stats.action === 'liked') {
+            resource.user_liked = true;
+            resource.user_disliked = false;
+          } else if (stats.action === 'unliked') {
+            resource.user_liked = false;
+          } else if (stats.action === 'disliked') {
+            resource.user_disliked = true;
+            resource.user_liked = false;
+          } else if (stats.action === 'undisliked') {
+            resource.user_disliked = false;
+          } else if (stats.action === 'favorited') {
+            resource.user_favorited = true;
+          } else if (stats.action === 'unfavorited') {
+            resource.user_favorited = false;
+          }
+        }
+
+        // 更新页面上的显示
+        const card = document.querySelector(`[data-resource-id="${resourceId}"]`);
+        if (card) {
+          const likeBtn = card.querySelector('.like-btn');
+          const dislikeBtn = card.querySelector('.dislike-btn');
+          const favoriteBtn = card.querySelector('.favorite-btn');
+          const likeCount = card.querySelector('.like-count');
+          const dislikeCount = card.querySelector('.dislike-count');
+          const favoriteCount = card.querySelector('.favorite-count');
+
+          // 更新计数
+          if (likeCount && stats.likes !== undefined) likeCount.textContent = stats.likes;
+          if (dislikeCount && stats.dislikes !== undefined) dislikeCount.textContent = stats.dislikes;
+          if (favoriteCount && stats.favorites !== undefined) favoriteCount.textContent = stats.favorites;
+
+          // 更新按钮状态
+          if (likeBtn) {
+            likeBtn.classList.toggle('active', stats.action === 'liked' || (stats.action !== 'unliked' && resource?.user_liked));
+          }
+          if (dislikeBtn) {
+            dislikeBtn.classList.toggle('active', stats.action === 'disliked' || (stats.action !== 'undisliked' && resource?.user_disliked));
+          }
+          if (favoriteBtn) {
+            favoriteBtn.classList.toggle('active', stats.action === 'favorited' || (stats.action !== 'unfavorited' && resource?.user_favorited));
+          }
+        }
+      },
+
+      async rateResource(resourceId) {
+        // 显示评分模态框
+        this.showRatingModal(resourceId);
+      },
+
+      async reportResource(resourceId) {
+        // 显示举报模态框
+        this.showReportModal(resourceId);
+      },
+
+      showRatingModal(resourceId) {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.innerHTML = `
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">评价资料</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body rating-modal">
+                <p>请为这个资料评分：</p>
+                <div class="stars">
+                  <i class="fas fa-star star" data-rating="1"></i>
+                  <i class="fas fa-star star" data-rating="2"></i>
+                  <i class="fas fa-star star" data-rating="3"></i>
+                  <i class="fas fa-star star" data-rating="4"></i>
+                  <i class="fas fa-star star" data-rating="5"></i>
+                </div>
+                <textarea class="form-control mt-3" id="rating-comment" placeholder="写下你的评价（可选）" rows="3"></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="submit-rating">提交评价</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal);
+
+        // 星星点击事件
+        let selectedRating = 0;
+        modal.querySelectorAll('.star').forEach(star => {
+          star.addEventListener('click', function() {
+            selectedRating = parseInt(this.dataset.rating);
+            modal.querySelectorAll('.star').forEach((s, i) => {
+              s.classList.toggle('active', i < selectedRating);
+            });
+          });
+        });
+
+        // 提交评价
+        modal.querySelector('#submit-rating').addEventListener('click', async () => {
+          if (selectedRating === 0) {
+            Utils.showNotification('请选择评分星级', 'error');
+            return;
+          }
+
+          try {
+            const comment = modal.querySelector('#rating-comment').value;
+            await API.post(CONFIG.API.rate.replace('{id}', resourceId), {
+              rating: selectedRating,
+              comment: comment
+            });
+
+            Utils.showNotification('评价提交成功！', 'success');
+            bsModal.hide();
+            modal.remove();
+
+            // 重新加载资料
+            this.loadAll();
+          } catch (error) {
+            Utils.showNotification('评价提交失败，请稍后重试', 'error');
+          }
+        });
+
+        bsModal.show();
+      },
+
+      showReportModal(resourceId) {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.innerHTML = `
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">举报资料</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body report-modal">
+                <p>请选择举报原因：</p>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="report-reason" id="reason-inappropriate" value="inappropriate">
+                  <label class="form-check-label" for="reason-inappropriate">
+                    内容不当
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="report-reason" id="reason-copyright" value="copyright">
+                  <label class="form-check-label" for="reason-copyright">
+                    侵犯版权
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="report-reason" id="reason-spam" value="spam">
+                  <label class="form-check-label" for="reason-spam">
+                    垃圾内容
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="report-reason" id="reason-broken" value="broken">
+                  <label class="form-check-label" for="reason-broken">
+                    链接失效
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="report-reason" id="reason-other" value="other">
+                  <label class="form-check-label" for="reason-other">
+                    其他
+                  </label>
+                </div>
+                <textarea class="form-control mt-3" id="report-description" placeholder="详细说明（可选）" rows="3"></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="submit-report">提交举报</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal);
+
+        // 提交举报
+        modal.querySelector('#submit-report').addEventListener('click', async () => {
+          const reason = modal.querySelector('input[name="report-reason"]:checked');
+          if (!reason) {
+            Utils.showNotification('请选择举报原因', 'error');
+            return;
+          }
+
+          try {
+            const description = modal.querySelector('#report-description').value;
+            await API.post(CONFIG.API.report.replace('{id}', resourceId), {
+              reason: reason.value,
+              description: description
+            });
+
+            Utils.showNotification('举报提交成功，我们会尽快处理', 'success');
+            bsModal.hide();
+            modal.remove();
+          } catch (error) {
+            Utils.showNotification('举报提交失败，请稍后重试', 'error');
+          }
+        });
+
+        bsModal.show();
+      },
+
+      showPreviewModal(resource, previewData = null) {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+
+        // 构建 footer 内容
+        let footerHtml = '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>';
+
+        if (previewData?.preview_type === 'link') {
+          if (previewData?.open_url) {
+            footerHtml += '<a href="' + previewData.open_url + '" target="_blank" class="btn btn-success"><i class="fas fa-external-link-alt me-1"></i>访问网盘</a>';
+          } else {
+            footerHtml += '<button class="btn btn-primary" onclick="copyPreviewLink()"><i class="fas fa-copy me-1"></i>复制链接</button>';
+          }
+        } else if (resource.has_file || resource.has_link) {
+          footerHtml += '<a href="' + (previewData?.file_url || '#') + '" target="_blank" class="btn btn-primary" onclick="ResourceManager.downloadResource(' + resource.id + ');"><i class="fas fa-download me-1"></i>下载资料</a>';
+        }
+
+        modal.innerHTML = `
+          <div class="modal-dialog modal-lg" style="max-width:900px;">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>资料预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body" style="min-height:400px; max-height:70vh; overflow-y:auto; background:#f8f9fa;">
+                ${this.getPreviewContent(resource, previewData)}
+              </div>
+              <div class="modal-footer">
+                ${footerHtml}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal); 
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+
+        // 清理modal
+        modal.addEventListener('hidden.bs.modal', () => {
+          modal.remove();
+        });
+      },
+
+      getPreviewContent(resource, previewData = null) {
+        // 标题和描述
+        const title = resource.title;
+        const description = resource.description || '';
+        const fileUrl = previewData?.file_url || '';
+        const previewType = previewData?.preview_type || 'text';
+        const previewHtml = previewData?.preview_html || '';
+        const previewDataContent = previewData?.preview_data || '';
+        const fileExt = previewData?.file_ext || '';
+        const success = previewData?.success;
+
+        // 获取文件URL的完整路径
+        const fullFileUrl = fileUrl.startsWith('http') ? fileUrl : (fileUrl ? window.location.origin + fileUrl : '');
+
+        // 如果预览失败
+        if (!success) {
+          return `
+            <div class="alert alert-danger">
+              <i class="fas fa-exclamation-circle me-2"></i>
+              ${previewData?.message || '无法加载预览'}
+            </div>
+          `;
+        }
+
+        // 根据预览类型渲染内容
+        let contentHtml = '';
+        
+        if (previewType === 'pdf' && fullFileUrl) {
+          contentHtml = `
+            <div class="pdf-preview">
+              <div class="alert alert-info mb-2">
+                <i class="fas fa-file-pdf me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-danger ms-2">PDF</span>
+              </div>
+              <div style="background:white; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <object data="${fullFileUrl}" type="application/pdf" width="100%" height="550">
+                  <div class="text-center py-4">
+                    <i class="fas fa-file-pdf fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">您的浏览器不支持直接预览PDF</p>
+                    <a href="${fullFileUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="fas fa-external-link-alt me-1"></i>在新窗口打开</a>
+                  </div>
+                </object>
+              </div>
+              <div class="mt-2 text-center">
+                <a href="${fullFileUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="fas fa-external-link-alt me-1"></i>在新窗口打开</a>
+                <a href="${fullFileUrl}" download="${title}.pdf" class="btn btn-outline-primary btn-sm"><i class="fas fa-download me-1"></i>下载PDF</a>
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'image' && previewDataContent) {
+          contentHtml = `
+            <div class="image-preview">
+              <div class="alert alert-info mb-2">
+                <i class="fas fa-image me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-info ms-2">图片</span>
+              </div>
+              <div style="background:white; padding:10px; border-radius:8px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <img src="${previewDataContent}" class="img-fluid" style="max-width:100%; max-height:60vh;" alt="${title}">
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'word' && previewHtml) {
+          contentHtml = `
+            <div class="word-preview">
+              <div class="alert alert-primary mb-2">
+                <i class="fas fa-file-word me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-primary ms-2">Word</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                ${previewHtml}
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'excel' && previewHtml) {
+          contentHtml = `
+            <div class="excel-preview">
+              <div class="alert alert-success mb-2">
+                <i class="fas fa-file-excel me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-success ms-2">Excel</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1); overflow-x:auto;">
+                ${previewHtml}
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'text' && previewHtml) {
+          contentHtml = `
+            <div class="text-preview">
+              <div class="alert alert-secondary mb-2">
+                <i class="fas fa-file-alt me-2"></i>
+                <strong>${title}</strong>
+                <span class="badge bg-secondary ms-2">文本</span>
+              </div>
+              <div class="preview-content bg-white p-3 rounded" style="max-height:60vh; overflow-y:auto; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                ${previewHtml}
+              </div>
+            </div>
+          `;
+        } else if (previewType === 'link') {
+          // 网盘链接类型的预览
+          const linkText = previewData?.link || '';
+          const openUrl = previewData?.open_url || '';
+          const displayUrl = openUrl || linkText;
+          contentHtml = `
+            <div class="link-resource-preview">
+              <div class="link-icon mb-3 text-center">
+                <i class="fas fa-external-link-alt fa-4x text-primary"></i>
+              </div>
+              <h4 class="text-center mb-3">${title}</h4>
+              <div class="alert alert-info mb-3">
+                <i class="fas fa-info-circle me-2"></i>
+                <strong>这是一个网盘链接资源</strong>
+              </div>
+              ${description ? `
+                <div class="mb-3">
+                  <label class="text-muted small mb-1">资源描述：</label>
+                  <p class="mb-0">${description}</p>
+                </div>
+              ` : ''}
+              <div class="mb-3">
+                <label class="text-muted small mb-1">下载链接：</label>
+                <div class="input-group">
+                  <input type="text" class="form-control" id="preview-link-input" value="${displayUrl}" readonly>
+                  <button class="btn btn-primary" onclick="copyPreviewLink()">
+                    <i class="fas fa-copy"></i> 复制
+                  </button>
+                </div>
+              </div>
+              <div class="d-grid gap-2">
+                ${openUrl ? `
+                  <a href="${openUrl}" target="_blank" class="btn btn-success btn-lg">
+                    <i class="fas fa-external-link-alt me-2"></i>访问网盘链接
+                  </a>
+                ` : `
+                  <button class="btn btn-success btn-lg" onclick="copyPreviewLink()">
+                    <i class="fas fa-copy me-2"></i>复制链接后访问
+                  </button>
+                `}
+              </div>
+              <style>
+                .link-resource-preview {
+                  padding: 20px;
+                  text-align: center;
+                }
+                .link-resource-preview .link-icon {
+                  color: #0d6efd;
+                }
+                .link-resource-preview .form-control {
+                  background-color: #f8f9fa;
+                }
+              </style>
+            </div>
+          `;
+        } else {
+          // 不支持的格式
+          contentHtml = `
+            <div class="alert alert-warning">
+              <i class="fas fa-exclamation-triangle me-2"></i>
+              <strong>${title}</strong>
+              <p class="mb-0 mt-2">${previewData?.message || '暂不支持预览 ' + fileExt.toUpperCase() + ' 格式'}</p>
+              ${fullFileUrl ? `<div class="mt-2"><a href="${fullFileUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="fas fa-download me-1"></i>下载文件</a></div>` : ''}
+            </div>
+          `;
+        }
+
+        // 添加资料信息卡片
+        return `
+          ${contentHtml}
+          <div class="card mt-3">
+            <div class="card-body">
+              <h6 class="card-title mb-3"><i class="fas fa-info-circle me-2"></i>资料信息</h6>
+              <div class="row small">
+                <div class="col-md-6 mb-2">
+                  <strong>资料名称：</strong>${title}
+                </div>
+                <div class="col-md-6 mb-2">
+                  <strong>文件类型：</strong><span class="badge bg-secondary">${fileExt.toUpperCase()}</span>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <strong>上传者：</strong>${resource.author || '未知'}
+                </div>
+                <div class="col-md-6 mb-2">
+                  <strong>上传时间：</strong>${Utils.formatTime(resource.created_at)}
+                </div>
+              </div>
+              ${description ? `
+                <div class="mt-2">
+                  <strong>描述：</strong>
+                  <p class="text-muted small mt-1">${description}</p>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      },
+
+      getFileIcon(fileExt) {
+        const iconMap = {
+          'doc': 'fas fa-file-word',
+          'docx': 'fas fa-file-word',
+          'ppt': 'fas fa-file-powerpoint',
+          'pptx': 'fas fa-file-powerpoint',
+          'xls': 'fas fa-file-excel',
+          'xlsx': 'fas fa-file-excel',
+          'txt': 'fas fa-file-alt',
+          'md': 'fas fa-file-code',
+          'zip': 'fas fa-file-archive',
+          'rar': 'fas fa-file-archive',
+          'pdf': 'fas fa-file-pdf'
+        };
+        return iconMap[fileExt] || 'fas fa-file';
+      },
+
+      getFileTypeName(fileExt) {
+        const typeMap = {
+          'doc': 'Word文档', 'docx': 'Word文档',
+          'ppt': 'PowerPoint演示文稿', 'pptx': 'PowerPoint演示文稿',
+          'xls': 'Excel表格', 'xlsx': 'Excel表格',
+          'txt': '文本文件', 'md': 'Markdown文档',
+          'zip': '压缩文件', 'rar': '压缩文件',
+          'pdf': 'PDF文档'
+        };
+        return typeMap[fileExt] || '文件';
+      },
+
+      showMyResourcesModal() {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.innerHTML = `
+          <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-user me-2"></i>我的资料</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <!-- 标签页导航 -->
+                <ul class="nav nav-tabs" id="myResourcesTabs" role="tablist">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="published-tab" data-bs-toggle="tab" data-bs-target="#published" type="button" role="tab">
+                      <i class="fas fa-upload me-1"></i>我发布的资料
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="favorites-tab" data-bs-toggle="tab" data-bs-target="#favorites" type="button" role="tab">
+                      <i class="fas fa-heart me-1"></i>我的收藏
+                    </button>
+                  </li>
+                </ul>
+
+                <!-- 标签页内容 -->
+                <div class="tab-content mt-3" id="myResourcesTabContent">
+                  <!-- 我发布的资料 -->
+                  <div class="tab-pane fade show active" id="published" role="tabpanel">
+                    <div id="published-content">
+                      <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                          <span class="visually-hidden">加载中...</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div id="published-pagination" class="d-flex justify-content-center mt-3"></div>
+                  </div>
+
+                  <!-- 我的收藏 -->
+                  <div class="tab-pane fade" id="favorites" role="tabpanel">
+                    <div id="favorites-content">
+                      <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                          <span class="visually-hidden">加载中...</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div id="favorites-pagination" class="d-flex justify-content-center mt-3"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+
+        // 清理modal
+        modal.addEventListener('hidden.bs.modal', () => {
+          modal.remove();
+        });
+
+        // 加载数据
+        ResourceManager.loadMyPublishedResources(1);
+        ResourceManager.loadMyFavoriteResources(1);
+
+        // 标签页切换事件
+        const publishedTab = modal.querySelector('#published-tab');
+        const favoritesTab = modal.querySelector('#favorites-tab');
+
+        publishedTab.addEventListener('shown.bs.tab', () => {
+          ResourceManager.loadMyPublishedResources(1);
+        });
+
+        favoritesTab.addEventListener('shown.bs.tab', () => {
+          ResourceManager.loadMyFavoriteResources(1);
+        });
+      },
+
+      async loadMyPublishedResources(page = 1) {
+        try {
+          const response = await API.get(CONFIG.API.myList, {
+            page: page,
+            per_page: 6
+          });
+
+          const container = document.getElementById('published-content');
+          if (!container) return;
+
+          if (response.resources && response.resources.length > 0) {
+            let html = '<div class="row g-3">';
+            response.resources.forEach(resource => {
+              const statusBadge = resource.status === 'approved' ?
+                '<span class="badge bg-success">已通过</span>' :
+                resource.status === 'pending' ?
+                '<span class="badge bg-warning">审核中</span>' :
+                '<span class="badge bg-danger">已拒绝</span>';
+
+              const canDownload = resource.has_file || resource.has_link;
+
+              html += `
+                <div class="col-md-6">
+                  <div class="card h-100">
+                    <div class="card-body">
+                      <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="card-title mb-1">${resource.title}</h6>
+                        ${statusBadge}
+                      </div>
+                      <p class="card-text small text-muted mb-2">${resource.course} - ${resource.type_name}</p>
+                      <div class="d-flex justify-content-between align-items-center mb-3">
+                        <small class="text-muted">${new Date(resource.created_at).toLocaleDateString()}</small>
+                        <div class="d-flex gap-2">
+                          <span class="badge bg-primary">${resource.downloads} 下载</span>
+                          <span class="badge bg-info">${resource.likes} 赞</span>
+                        </div>
+                      </div>
+                      <div class="d-flex gap-1">
+                        <button class="btn btn-outline-info btn-sm" onclick="ResourceManager.previewResource(${resource.id})" title="预览资料">
+                          <i class="fas fa-eye me-1"></i>预览
+                        </button>
+                        ${canDownload ? `
+                          <button class="btn btn-primary btn-sm download-btn" onclick="ResourceManager.downloadResource(${resource.id})">
+                            <i class="fas fa-download me-1"></i>下载
+                          </button>
+                        ` : `
+                          <button class="btn btn-secondary btn-sm" disabled>
+                            <i class="fas fa-lock me-1"></i>暂无链接
+                          </button>
+                        `}
+                        <button class="btn btn-outline-danger btn-sm" onclick="ResourceManager.deleteMyResource(${resource.id}, this)" title="删除资料">
+                          <i class="fas fa-trash me-1"></i>删除
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            });
+            html += '</div>';
+
+            container.innerHTML = html;
+          } else {
+            container.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-inbox fa-2x mb-3"></i><p>您还没有发布任何资料</p></div>';
+          }
+
+          // 分页
+          this.renderMyResourcesPagination('published', response.pagination, page);
+
+        } catch (error) {
+          console.error('加载我的发布资料失败:', error);
+          const container = document.getElementById('published-content');
+          if (container) {
+            container.innerHTML = '<div class="alert alert-danger">加载失败，请稍后重试</div>';
+          }
+        }
+      },
+
+      async loadMyFavoriteResources(page = 1) {
+        try {
+          const response = await API.get(CONFIG.API.myFavorites, {
+            page: page,
+            per_page: 6
+          });
+
+          const container = document.getElementById('favorites-content');
+          if (!container) return;
+
+          if (response.resources && response.resources.length > 0) {
+            let html = '<div class="row g-3">';
+            response.resources.forEach(resource => {
+              const canDownload = resource.has_file || resource.has_link;
+
+              html += `
+                <div class="col-md-6">
+                  <div class="card h-100">
+                    <div class="card-body">
+                      <h6 class="card-title">${resource.title}</h6>
+                      <p class="card-text small text-muted mb-2">${resource.course} - ${resource.type_name}</p>
+                      <p class="card-text small mb-2">作者：${resource.author}</p>
+                      <div class="d-flex justify-content-between align-items-center mb-3">
+                        <small class="text-muted">收藏于 ${new Date(resource.favorited_at).toLocaleDateString()}</small>
+                        <div class="d-flex gap-2">
+                          <span class="badge bg-primary">${resource.downloads} 下载</span>
+                          <span class="badge bg-info">${resource.likes} 赞</span>
+                        </div>
+                      </div>
+                      <div class="d-flex gap-1">
+                        <button class="btn btn-outline-info btn-sm" onclick="ResourceManager.previewResource(${resource.id})" title="预览资料">
+                          <i class="fas fa-eye me-1"></i>预览
+                        </button>
+                        ${canDownload ? `
+                          <button class="btn btn-primary btn-sm download-btn" onclick="ResourceManager.downloadResource(${resource.id})">
+                            <i class="fas fa-download me-1"></i>下载
+                          </button>
+                        ` : `
+                          <button class="btn btn-secondary btn-sm" disabled>
+                            <i class="fas fa-lock me-1"></i>暂无链接
+                          </button>
+                        `}
+                        <button class="btn btn-outline-warning btn-sm" onclick="ResourceManager.unfavoriteMyResource(${resource.id}, this)" title="取消收藏">
+                          <i class="fas fa-heart-broken me-1"></i>取消收藏
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            });
+            html += '</div>';
+
+            container.innerHTML = html;
+          } else {
+            container.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-heart fa-2x mb-3 text-muted"></i><p>您还没有收藏任何资料</p></div>';
+          }
+
+          // 分页
+          this.renderMyResourcesPagination('favorites', response.pagination, page);
+
+        } catch (error) {
+          console.error('加载我的收藏资料失败:', error);
+          const container = document.getElementById('favorites-content');
+          if (container) {
+            container.innerHTML = '<div class="alert alert-danger">加载失败，请稍后重试</div>';
+          }
+        }
+      },
+
+      renderMyResourcesPagination(type, pagination, currentPage) {
+        const container = document.getElementById(`${type}-pagination`);
+        if (!container || !pagination) return;
+
+        const { total_pages, page } = pagination;
+        if (total_pages <= 1) {
+          container.innerHTML = '';
+          return;
+        }
+
+        let html = '<nav><ul class="pagination pagination-sm">';
+
+        // 上一页
+        if (page > 1) {
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="ResourceManager.loadMy${type === 'published' ? 'Published' : 'Favorite'}Resources(${page - 1})">上一页</a></li>`;
+        }
+
+        // 页码
+        const start = Math.max(1, page - 2);
+        const end = Math.min(total_pages, page + 2);
+
+        for (let i = start; i <= end; i++) {
+          html += `<li class="page-item ${i === page ? 'active' : ''}"><a class="page-link" href="#" onclick="ResourceManager.loadMy${type === 'published' ? 'Published' : 'Favorite'}Resources(${i})">${i}</a></li>`;
+        }
+
+        // 下一页
+        if (page < total_pages) {
+          html += `<li class="page-item"><a class="page-link" href="#" onclick="ResourceManager.loadMy${type === 'published' ? 'Published' : 'Favorite'}Resources(${page + 1})">下一页</a></li>`;
+        }
+
+        html += '</ul></nav>';
+        container.innerHTML = html;
+      },
+
+      async deleteMyResource(resourceId, btnElement) {
+        if (!confirm('确定要删除这个资料吗？删除后将无法恢复。')) {
+          return;
+        }
+
+        const originalText = btnElement.innerHTML;
+        btnElement.disabled = true;
+        btnElement.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>删除中...';
+
+        try {
+          const url = CONFIG.API.userManage.replace('{id}', resourceId);
+          const response = await API.delete(url);
+          if (response.success) {
+            Utils.showNotification('资料删除成功', 'success');
+            // 从State中移除该资源（主页列表也要同步更新）
+            State.allResources = State.allResources.filter(r => r.id !== resourceId);
+            State.filteredResources = State.filteredResources.filter(r => r.id !== resourceId);
+            // 重新渲染主页列表
+            State.renderCurrentPage();
+            // 从模态框中移除该卡片
+            const card = btnElement.closest('.col-md-6');
+            if (card) {
+              card.remove();
+            }
+            // 检查是否还有卡片
+            const container = document.getElementById('published-content');
+            if (container && container.querySelectorAll('.col-md-6').length === 0) {
+              container.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-inbox fa-2x mb-3"></i><p>您还没有发布任何资料</p></div>';
+            }
+          } else {
+            Utils.showNotification(response.message || '删除失败', 'error');
+            btnElement.disabled = false;
+            btnElement.innerHTML = originalText;
+          }
+        } catch (error) {
+          console.error('删除资料失败:', error);
+          Utils.showNotification('删除失败，请稍后重试', 'error');
+          btnElement.disabled = false;
+          btnElement.innerHTML = originalText;
+        }
+      },
+
+      async unfavoriteMyResource(resourceId, btnElement) {
+        if (!confirm('确定要取消收藏这个资料吗？')) {
+          return;
+        }
+
+        const originalText = btnElement.innerHTML;
+        btnElement.disabled = true;
+        btnElement.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>取消中...';
+
+        try {
+          const url = CONFIG.API.favorite.replace('{id}', resourceId);
+          const response = await API.post(url);
+          // API返回的是新的收藏状态，unfavorite后favorited应为false
+          if (response.favorited === false || response.action === 'unfavorited') {
+            Utils.showNotification('已取消收藏', 'success');
+            // 同步更新主页列表中该资源的收藏状态
+            this.updateResourceStats(resourceId, {
+              action: 'unfavorited',
+              favorites: response.favorites
+            });
+            // 从模态框中移除该卡片
+            const card = btnElement.closest('.col-md-6');
+            if (card) {
+              card.remove();
+            }
+            // 检查是否还有卡片
+            const container = document.getElementById('favorites-content');
+            if (container && container.querySelectorAll('.col-md-6').length === 0) {
+              container.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-heart fa-2x mb-3 text-muted"></i><p>您还没有收藏任何资料</p></div>';
+            }
+          } else {
+            Utils.showNotification('取消收藏失败', 'error');
+            btnElement.disabled = false;
+            btnElement.innerHTML = originalText;
+          }
+        } catch (error) {
+          console.error('取消收藏失败:', error);
+          Utils.showNotification('取消收藏失败，请稍后重试', 'error');
+          btnElement.disabled = false;
+          btnElement.innerHTML = originalText;
+        }
+      }
+    };
+
+    // ============ 事件处理器 ============
+    const EventHandlers = {
+      init() {
+        console.log('开始绑定事件处理器...');
+
+        // 防止重复初始化
+        if (window.eventHandlersInitialized) {
+          console.log('事件处理器已初始化，跳过');
+          return;
+        }
+        window.eventHandlersInitialized = true;
+
+        // 搜索事件 - 安全检查
+        const btnSearch = document.getElementById("btn-search");
+        const searchKey = document.getElementById("search-key");
+
+        if (btnSearch) {
+          console.log('绑定搜索按钮事件...');
+          btnSearch.addEventListener("click", () => {
+            if (searchKey) {
+              State.currentSearch = searchKey.value.trim();
+            }
+            const filterCourse = document.getElementById("filter-course");
+            if (filterCourse) {
+              State.currentCourse = filterCourse.value;
+            }
+            State.filterAndSortResources();
+          });
+        } else {
+          console.warn('btn-search 元素不存在，跳过搜索功能');
+        }
+
+        // 搜索框回车事件 - 安全检查
+        if (searchKey && btnSearch) {
+          searchKey.addEventListener("keypress", (e) => {
+            if (e.key === 'Enter') {
+              btnSearch.click();
+            }
+          });
+        }
+
+        // 类型筛选事件 - 安全检查
+        const typeBadges = document.querySelectorAll('[data-type]');
+        if (typeBadges.length > 0) {
+          typeBadges.forEach(badge => {
+            badge.addEventListener("click", function() {
+              // 移除其他active状态
+              typeBadges.forEach(btn => btn.classList.remove('active'));
+              // 添加当前active状态
+              this.classList.add('active');
+              // 更新筛选条件
+              State.currentType = this.getAttribute("data-type");
+              State.filterAndSortResources();
+            });
+          });
+        }
+
+        // 课程筛选事件 - 安全检查
+        const filterCourse = document.getElementById("filter-course");
+        if (filterCourse) {
+          filterCourse.addEventListener("change", (e) => {
+            State.currentCourse = e.target.value;
+            State.filterAndSortResources();
+          });
+        }
+
+        // 排序事件 - 安全检查
+        const sortSelect = document.getElementById("sort-select");
+        if (sortSelect) {
+          sortSelect.addEventListener("change", (e) => {
+            State.currentSort = e.target.value;
+            State.filterAndSortResources();
+          });
+        }
+
+        // 我的资料按钮事件
+        const myResourcesBtn = document.getElementById("my-resources");
+        if (myResourcesBtn) {
+          myResourcesBtn.addEventListener("click", () => {
+            console.log('点击我的资料按钮');
+            console.log('User.id:', User.id);
+            console.log('User.isAuthenticated():', User.isAuthenticated());
+
+            if (!User.isAuthenticated()) {
+              Utils.showNotification('请先登录', 'error');
+              return;
+            }
+            // 显示我的资料模态框
+            ResourceManager.showMyResourcesModal();
+          });
+        }
+
+        // 上传相关事件
+        this.initUploadEvents();
+      },
+
+      initUploadEvents() {
+        console.log('🔧 初始化上传事件...');
+
+        // 防止重复初始化
+        if (window.uploadEventsInitialized) {
+          console.log('上传事件已初始化，跳过');
+          return;
+        }
+        window.uploadEventsInitialized = true;
+
+        const uploadBox = document.getElementById("upload-box");
+        const toggleUpload = document.getElementById("toggle-upload");
+
+        console.log('📦 uploadBox元素:', uploadBox);
+        console.log('🔘 toggleUpload元素:', toggleUpload);
+
+        if (!uploadBox) {
+          console.error('❌ 找不到upload-box元素');
+          return;
+        }
+        if (!toggleUpload) {
+          console.error('❌ 找不到toggle-upload元素');
+          return;
+        }
+
+        // 上传方式切换
+        document.getElementById("upload-file").addEventListener("change", function() {
+          document.getElementById("file-upload-area").style.display = "block";
+          document.getElementById("link-upload-area").style.display = "none";
+        });
+
+        document.getElementById("upload-link").addEventListener("change", function() {
+          document.getElementById("file-upload-area").style.display = "none";
+          document.getElementById("link-upload-area").style.display = "block";
+        });
+
+        // 上传按钮事件
+        document.getElementById("btn-upload").addEventListener("click", async () => {
+          const title = document.getElementById("up-title").value.trim();
+          const courseId = document.getElementById("up-course").value;
+          const type = document.getElementById("up-type").value;
+          const desc = document.getElementById("up-desc").value.trim();
+
+          if (!title || !courseId) {
+            Utils.showNotification('请填写标题和选择课程', 'error');
+            return;
+          }
+
+          // 检查敏感词
+          const sensitiveCheck = checkSensitiveWords(title + ' ' + desc);
+          if (sensitiveCheck.length > 0) {
+            Utils.showNotification(`内容包含敏感词：${sensitiveCheck.join('、')}，请修改后重新上传`, 'error');
+            return;
+          }
+
+          const isFileUpload = document.getElementById("upload-file").checked;
+          const formData = new FormData();
+          formData.append("title", title);
+          formData.append("course_id", courseId);
+          formData.append("type", type);
+          formData.append("description", desc);
+
+          if (isFileUpload) {
+            const fileInput = document.getElementById("up-file");
+            if (!fileInput.files[0]) {
+              Utils.showNotification('请选择要上传的文件', 'error');
+              return;
+            }
+            // 检查文件是否为空
+            const selectedFile = fileInput.files[0];
+            if (selectedFile.size === 0) {
+              Utils.showNotification('上传的文件是空的，请重新选择文件', 'error');
+              return;
+            }
+            if (selectedFile.size > 50 * 1024 * 1024) {
+              Utils.showNotification('文件大小不能超过50MB', 'error');
+              return;
+            }
+            formData.append("file", selectedFile);
+          } else {
+            const link = document.getElementById("up-link").value.trim();
+            if (!link) {
+              Utils.showNotification('请填写下载链接', 'error');
+              return;
+            }
+            formData.append("link", link);
+          }
+
+          try {
+            console.log('开始上传资料...');
+            console.log('上传类型:', isFileUpload ? '文件' : '链接');
+            console.log('目标API:', isFileUpload ? CONFIG.API.upload : CONFIG.API.create);
+            console.log('表单数据:', Array.from(formData.entries()));
+
+            const result = await API.post(
+              isFileUpload ? CONFIG.API.upload : CONFIG.API.create,
+              formData,
+              true // isFormData
+            );
+
+            console.log('上传成功:', result);
+            Utils.showNotification('资料上传成功！', 'success');
+
+            // 清空表单
+            document.getElementById("up-title").value = "";
+            document.getElementById("up-course").value = "";
+            document.getElementById("up-desc").value = "";
+            if (isFileUpload) {
+              document.getElementById("up-file").value = "";
+            } else {
+              document.getElementById("up-link").value = "";
+            }
+
+            // 重新加载资料
+            ResourceManager.loadAll();
+          } catch (error) {
+            console.error('上传失败:', error);
+            // 尝试从错误消息中提取后端返回的信息
+            const errorMsg = error.message || '';
+            let displayMsg = '上传失败，请稍后重试';
+            
+            // 如果错误消息中包含后端返回的JSON信息，提取出来显示
+            if (errorMsg.includes('HTTP') && errorMsg.includes(':')) {
+              // 尝试解析可能的JSON错误信息
+              const colonIndex = errorMsg.lastIndexOf(':');
+              if (colonIndex > 0 && colonIndex < errorMsg.length - 1) {
+                const potentialMsg = errorMsg.substring(colonIndex + 1).trim();
+                if (potentialMsg.length > 0 && potentialMsg.length < 200) {
+                  displayMsg = `上传失败: ${potentialMsg}`;
+                }
+              }
+            }
+            
+            Utils.showNotification(displayMsg, 'error');
+          }
+        });
+
+        // 切换上传区域
+        function showUploadBox(show) {
+          console.log('🔄 showUploadBox被调用, show参数:', show);
+          uploadBox.style.display = show ? "block" : "none";
+          console.log('📦 uploadBox.style.display设置为:', uploadBox.style.display);
+          toggleUpload.innerHTML = show ?
+            '<i class="fas fa-chevron-up me-1"></i>收起上传' :
+            '<i class="fas fa-cloud-upload-alt me-1"></i>上传资料';
+          console.log('🔘 toggleUpload.innerHTML设置为:', toggleUpload.innerHTML);
+          if (show) {
+            // 滚动到右侧上传框
+            uploadBox.scrollIntoView({ behavior: "smooth", block: "start" });
+            console.log('📍 执行了scrollIntoView到右侧上传框');
+          }
+        }
+
+        toggleUpload.addEventListener("click", () => {
+          console.log('🎯 toggle-upload按钮被点击!');
+          const isOpen = uploadBox.style.display !== "none";
+          console.log('📂 当前uploadBox显示状态:', uploadBox.style.display, 'isOpen:', isOpen);
+          showUploadBox(!isOpen);
+          console.log('✅ showUploadBox调用完成');
+        });
+
+        // 检查URL参数
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("action") === "upload") {
+          showUploadBox(true);
+        } else {
+          showUploadBox(false);
+        }
+        
+        // 我的资料按钮事件已在EventHandlers.init()中绑定
+      }
+    };
+
+    // ============ 初始化 ============
+    console.log('🔄 学习资料页面JavaScript开始加载...');
+
+    // 立即测试 - 验证脚本能正常执行
+    console.log('📋 脚本执行测试 - 当前时间:', new Date().toISOString());
+    console.log('🔧 测试基本功能...');
+
+    // 测试基本对象是否存在
+    console.log('✅ CONFIG对象:', typeof CONFIG);
+    console.log('✅ User对象:', typeof User);
+    console.log('✅ API对象:', typeof API);
+    console.log('✅ State对象:', typeof State);
+    console.log('✅ ResourceManager对象:', typeof ResourceManager);
+
+    async function initializePage() {
+      console.log('🚀 开始初始化学习资料页面...');
+
+      // 立即测试API连接
+      try {
+        console.log('🔍 测试API连接...');
+        const testResponse = await fetch('/api/resources/');
+        console.log('🔍 API测试响应状态:', testResponse.status);
+        if (testResponse.ok) {
+          const testData = await testResponse.json();
+          console.log('🔍 API测试数据:', testData);
+        }
+      } catch (apiError) {
+        console.error('🔍 API连接测试失败:', apiError);
       }
 
-      try{
-        const res=await fetch(isFileUpload ? api.upload : api.create, {
-          method:"POST",
-          body: formData
-        });
-        if(!res.ok) throw new Error(await res.text());
-        alert("上传成功！");
-        document.getElementById("up-title").value="";
-        document.getElementById("up-course").value="";
-        document.getElementById("up-desc").value="";
-        if(isFileUpload){
-          document.getElementById("up-file").value="";
-        }else{
-          document.getElementById("up-link").value="";
+      // 检查必要的DOM元素（可选检查）
+      const requiredElements = ['btn-search', 'search-key', 'filter-course', 'res-list'];
+      const missingElements = [];
+
+      requiredElements.forEach(id => {
+        if (!document.getElementById(id)) {
+          missingElements.push(id);
         }
-        loadAll();
-      }catch(e){alert("上传失败："+e.message);}
+      });
+
+      if (missingElements.length > 0) {
+        console.warn('⚠️ 缺少一些DOM元素，但继续执行:', missingElements);
+      } else {
+        console.log('✅ 所有必要的DOM元素都存在');
+      }
+
+      try {
+        console.log('初始化EventHandlers...');
+        console.log('EventHandlers对象:', typeof EventHandlers);
+        console.log('EventHandlers.init方法:', typeof EventHandlers?.init);
+        EventHandlers.init();
+        console.log('✅ EventHandlers.init() 执行完成');
+      } catch (error) {
+        console.error('❌ EventHandlers.init() 执行失败:', error);
+        console.error('错误详情:', error.message);
+        console.error('错误堆栈:', error.stack);
+        return;
+      }
+
+      // 加载敏感词列表
+      loadSensitiveWords();
+
+      try {
+        console.log('开始加载资料数据...');
+        console.log('ResourceManager对象:', typeof ResourceManager);
+        console.log('ResourceManager.loadAll方法:', typeof ResourceManager?.loadAll);
+        await ResourceManager.loadAll();
+        console.log('✅ ResourceManager.loadAll() 执行完成');
+      } catch (error) {
+        console.error('❌ ResourceManager.loadAll() 执行失败:', error);
+      }
+
+      // Office预览库已暂时禁用
+
+      console.log('🎉 页面初始化完成');
+      }
+
+    // 页面初始化完成
+    console.log('页面初始化完成');
+
+    // 上传按钮事件已在EventHandlers.initUploadEvents()中绑定，避免重复绑定
+
+    console.log('定义监听用户信息更新事件...');
+
+    // 监听用户信息更新
+    window.addEventListener('profileUpdated', function(event) {
+      if (event.detail && event.detail.profile) {
+        User.updateFromProfile(event.detail.profile);
+        console.log('学习资料页面User对象已更新:', User.id, User.username);
+      }
     });
 
-    // 切换上传区域：默认隐藏，导航用于浏览；带 ?action=upload 显示上传
-    const uploadBox = document.getElementById("upload-box");
-    const toggleUpload = document.getElementById("toggle-upload");
-    function showUploadBox(show){
-      uploadBox.style.display = show ? "block" : "none";
-      toggleUpload.textContent = show ? "收起上传" : "我要上传资料";
-      if(show) uploadBox.scrollIntoView({behavior:"smooth", block:"start"});
+    console.log('用户信息更新事件监听器已设置');
+
+    // 检查页面加载状态
+    console.log('页面加载状态:', document.readyState);
+    console.log('开始设置页面初始化...');
+
+    // 简化测试 - 直接调用初始化
+    console.log('准备直接调用initializePage...');
+
+    // 检查initializePage函数是否存在
+    console.log('initializePage函数:', typeof initializePage);
+
+    // API测试已在script开始处执行
+
+    if (typeof initializePage === 'function') {
+      console.log('initializePage是函数，开始调用...');
+      console.log('⏰ 调用initializePage前时间戳:', Date.now());
+      const initPromise = initializePage();
+      console.log('⏰ initializePage调用完成，等待执行...');
+      initPromise.then(() => {
+        console.log('✅ initializePage异步执行完成');
+      }).catch((error) => {
+        console.error('❌ initializePage异步执行失败:', error);
+      });
+    } else {
+      console.error('initializePage不是函数，无法调用');
     }
-    toggleUpload.addEventListener("click", ()=>{
-      const isOpen = uploadBox.style.display !== "none";
-      showUploadBox(!isOpen);
-    });
-    const params = new URLSearchParams(window.location.search);
-    if(params.get("action")==="upload") showUploadBox(true);
-    else showUploadBox(false);
-
-    // 初始化上传区域
-    document.getElementById("file-upload-area").style.display = "block";
-    document.getElementById("link-upload-area").style.display = "none";
-
-    loadAll();
   </script>
 </body>
 </html>

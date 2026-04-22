@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园地图管理 - 管理员后台</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet 地图库 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- 通用地图渲染模块 -->
+  <script src="/static/js/soil-map-common.js"></script>
+  <style>
+    body {
+      background: #f5f5f5;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    .page-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+    
+    .map-container {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 2rem;
+    }
+    
+    #admin-campus-map {
+      width: 100%;
+      height: 600px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    .control-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .btn-action {
+      margin: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  {% csrf_token %}
+  
+  <div class="page-header">
+    <div class="container">
+      <h1><i class="fas fa-map-marked-alt"></i> 校园地图管理</h1>
+      <p class="mb-0">管理校园建筑、土壤区域和绿植信息</p>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <!-- 左侧：地图展示 -->
+      <div class="col-lg-9">
+        <div class="map-container">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4><i class="fas fa-map"></i> 校园地图</h4>
+            <div>
+              <button class="btn btn-sm btn-outline-primary" onclick="refreshMap()">
+                <i class="fas fa-sync"></i> 刷新
+              </button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="resetMapView()">
+                <i class="fas fa-compress"></i> 重置视图
+              </button>
+            </div>
+          </div>
+          
+          <div id="admin-campus-map"></div>
+          
+          <div class="mt-3">
+            <small class="text-muted">
+              <i class="fas fa-info-circle"></i> 
+              点击地图标记可编辑 | 
+              <span class="badge bg-primary">蓝色</span> = 建筑物 | 
+              <span class="badge bg-success">绿色</span> = 可购买 | 
+              <span class="badge bg-warning">黄色</span> = 已售出
+            </small>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 右侧：控制面板 -->
+      <div class="col-lg-3">
+        <div class="control-panel">
+          <h5><i class="fas fa-tools"></i> 管理操作</h5>
+          
+          <div class="d-grid gap-2 mt-3">
+            <button class="btn btn-primary btn-action" onclick="addBuilding()">
+              <i class="fas fa-building"></i> 添加建筑
+            </button>
+            <button class="btn btn-success btn-action" onclick="addSoilArea()">
+              <i class="fas fa-seedling"></i> 添加土壤区域
+            </button>
+            <button class="btn btn-info btn-action" onclick="addPlant()">
+              <i class="fas fa-leaf"></i> 添加绿植
+            </button>
+          </div>
+          
+          <hr class="my-3">
+          
+          <h6>统计信息</h6>
+          <div class="mt-2">
+            <div class="d-flex justify-content-between mb-2">
+              <span>建筑物：</span>
+              <strong id="stat-buildings">0</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span>土壤区域：</span>
+              <strong id="stat-soils">0</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span>可购买：</span>
+              <strong id="stat-available" class="text-success">0</strong>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span>已售出：</span>
+              <strong id="stat-sold" class="text-warning">0</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let mapRenderer = null;
+    
+    // 获取CSRF令牌
+    function getCsrfToken() {
+      return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+    
+    // 初始化管理员地图
+    function initAdminMap() {
+      // 创建管理员端地图渲染器（isAdmin = true）
+      mapRenderer = new SoilMapRenderer('admin-campus-map', true);
+      
+      // 重写数据加载完成后的回调
+      const originalLoadMapData = mapRenderer.loadMapData.bind(mapRenderer);
+      mapRenderer.loadMapData = async function() {
+        await originalLoadMapData();
+        updateStats();
+      };
+      
+      // 重写点击事件处理
+      mapRenderer.onBuildingClick = function(building) {
+        editBuilding(building.id);
+      };
+      
+      mapRenderer.onSoilClick = function(area) {
+        editSoilArea(area.id);
+      };
+    }
+    
+    // 更新统计信息
+    function updateStats() {
+      if (!mapRenderer) return;
+      
+      const buildings = mapRenderer.mapData.buildings || [];
+      const soils = mapRenderer.mapData.soil_areas || [];
+      
+      document.getElementById('stat-buildings').textContent = buildings.length;
+      document.getElementById('stat-soils').textContent = soils.length;
+      document.getElementById('stat-available').textContent = soils.filter(s => s.status === 'available').length;
+      document.getElementById('stat-sold').textContent = soils.filter(s => s.status === 'planted').length;
+    }
+    
+    // 刷新地图
+    function refreshMap() {
+      if (mapRenderer) {
+        mapRenderer.refresh();
+      }
+    }
+    
+    // 重置地图视图
+    function resetMapView() {
+      if (mapRenderer) {
+        mapRenderer.resetView();
+      }
+    }
+    
+    // 添加建筑
+    function addBuilding() {
+      alert('添加建筑功能：请在地图上点击位置选择坐标');
+      // 这里可以实现具体的添加逻辑
+    }
+    
+    // 添加土壤区域
+    function addSoilArea() {
+      alert('添加土壤区域功能：请在地图上点击位置选择坐标');
+      // 这里可以实现具体的添加逻辑
+    }
+    
+    // 添加绿植
+    function addPlant() {
+      alert('添加绿植功能：请在地图上点击位置选择坐标');
+      // 这里可以实现具体的添加逻辑
+    }
+    
+    // 编辑建筑
+    function editBuilding(buildingId) {
+      alert('编辑建筑 ID: ' + buildingId);
+      // 这里可以打开编辑模态框
+    }
+    
+    // 编辑土壤区域
+    function editSoilArea(areaId) {
+      alert('编辑土壤区域 ID: ' + areaId);
+      // 这里可以打开编辑模态框
+    }
+    
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      initAdminMap();
+    });
+  </script>
+</body>
+</html>
+

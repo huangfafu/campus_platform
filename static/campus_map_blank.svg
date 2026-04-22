@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="800" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景 -->
+  <rect width="1200" height="800" fill="#e8f5e9"/>
+  
+  <!-- 网格线（可选） -->
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#c8e6c9" stroke-width="0.5" opacity="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="url(#grid)"/>
+  
+  <!-- 边界 -->
+  <rect x="50" y="50" width="1100" height="700" fill="none" stroke="#81c784" stroke-width="3" stroke-dasharray="10,5"/>
+  
+  <!-- 指南针 -->
+  <g transform="translate(100, 100)">
+    <circle cx="0" cy="0" r="30" fill="white" stroke="#4caf50" stroke-width="2"/>
+    <text x="0" y="-35" text-anchor="middle" font-size="20" font-weight="bold" fill="#4caf50">N</text>
+    <polygon points="0,-20 -5,10 5,10" fill="#e53935"/>
+    <polygon points="0,20 -5,-10 5,-10" fill="white" stroke="#4caf50" stroke-width="1"/>
+  </g>
+  
+  <!-- 校园名称 -->
+  <text x="600" y="40" text-anchor="middle" font-size="24" font-weight="bold" fill="#2e7d32">校园地图</text>
+</svg>
+

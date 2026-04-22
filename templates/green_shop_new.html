@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>绿色商城 - 校园小窝</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet 地图库 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- 通用地图渲染模块 -->
+  <script src="/static/js/soil-map-common.js"></script>
+  <style>
+    :root {
+      --primary: #28a745;
+      --secondary: #667eea;
+      --accent: #f1c40f;
+    }
+    
+    body {
+      background: #f7fbf8;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    .page-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 3rem 0;
+      margin-bottom: 2rem;
+    }
+    
+    .map-container {
+      background: white;
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      margin-bottom: 2rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    #campus-map {
+      width: 100%;
+      height: 600px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    /* 确保模态框覆盖地图 */
+    #editStoryModal {
+      z-index: 2000 !important;
+    }
+    #editStoryModal + .modal-backdrop,
+    .modal-backdrop.show {
+      z-index: 1999 !important;
+    }
+    
+    .product-card {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      transition: all 0.3s;
+      cursor: pointer;
+    }
+    
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    }
+    
+    .product-type-badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    
+    .badge-planting {
+      background: #e3f2fd;
+      color: #1976d2;
+    }
+    
+    .badge-naming {
+      background: #fff3e0;
+      color: #f57c00;
+    }
+    
+    .status-badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    
+    .status-available {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    
+    .status-planted {
+      background: #fce4ec;
+      color: #c2185b;
+    }
+
+    .status-sold {
+      background: #f5f5f5;
+      color: #9e9e9e;
+    }
+    
+    .story-section {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    
+    .tab-content {
+      padding: 1.5rem 0;
+    }
+    
+    .filter-btn {
+      margin: 0.25rem;
+      border-radius: 20px;
+    }
+  </style>
+</head>
+<body>
+  {% csrf_token %}
+  <div id="user-info" data-user-id="{% if user.is_authenticated %}{{ user.id }}{% else %}0{% endif %}" data-username="{% if user.is_authenticated %}{{ user.username }}{% else %}{% endif %}" style="display: none;"></div>
+  
+  <div class="page-header">
+    <div class="container">
+      <h1><i class="fas fa-leaf"></i> 绿色商城</h1>
+      <p class="mb-0">购买种植权或命名权，为校园增添绿色，编写属于你的故事</p>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <!-- 左侧：地图展示 -->
+      <div class="col-lg-8">
+        <div class="map-container">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4><i class="fas fa-map-marked-alt"></i> 校园绿化地图</h4>
+            <div>
+              <button class="btn btn-sm btn-outline-primary" onclick="resetMapView()">
+                <i class="fas fa-sync"></i> 重置视图
+              </button>
+            </div>
+          </div>
+          
+          <div id="campus-map"></div>
+          
+          <div class="mt-3">
+            <small class="text-muted">
+              <i class="fas fa-info-circle"></i> 
+              地图实时显示校园建筑、道路和可购买土壤区域 | 
+              <span class="badge bg-secondary">灰色</span> = 道路 | 
+              <span class="badge bg-primary">蓝色</span> = 建筑物 | 
+              <span class="badge bg-success">绿色</span> = 可购买 | 
+              <span class="badge bg-warning">黄色</span> = 已售出
+            </small>
+          </div>
+        </div>
+        
+        <!-- 商品列表 -->
+        <div class="card">
+          <div class="card-body">
+            <ul class="nav nav-tabs mb-3" role="tablist">
+              <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#all-products">全部商品</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#planting-rights">种植权</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#naming-rights">命名权</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#my-purchases">我的购买</a>
+              </li>
+            </ul>
+            
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="all-products">
+                <div id="all-products-list">
+                  <div class="text-center text-muted py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x"></i>
+                    <p class="mt-2">正在加载商品...</p>
+                  </div>
+                </div>
+              </div>
+              <div class="tab-pane fade" id="planting-rights">
+                <div id="planting-rights-list"></div>
+              </div>
+              <div class="tab-pane fade" id="naming-rights">
+                <div id="naming-rights-list"></div>
+              </div>
+              <div class="tab-pane fade" id="my-purchases">
+                <div id="my-purchases-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 右侧：统计和筛选 -->
+      <div class="col-lg-4">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h5><i class="fas fa-chart-bar"></i> 统计信息</h5>
+            <div class="mt-3">
+              <div class="d-flex justify-content-between mb-2">
+                <span>总区域数：</span>
+                <strong id="stat-total">0</strong>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span>可购买：</span>
+                <strong id="stat-available" class="text-success">0</strong>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span>已售出：</span>
+                <strong id="stat-sold" class="text-danger">0</strong>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span>我的购买：</span>
+                <strong id="stat-my-purchases" class="text-primary">0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <div class="card-body">
+            <h5><i class="fas fa-filter"></i> 筛选</h5>
+            <div class="mt-3">
+              <label class="form-label">商品类型</label>
+              <div>
+                <button class="btn btn-sm btn-outline-primary filter-btn" onclick="filterByType('all')">全部</button>
+                <button class="btn btn-sm btn-outline-info filter-btn" onclick="filterByType('planting_right')">种植权</button>
+                <button class="btn btn-sm btn-outline-warning filter-btn" onclick="filterByType('naming_right')">命名权</button>
+              </div>
+
+              <label class="form-label mt-3">我的土地</label>
+              <div>
+                <button class="btn btn-sm btn-outline-success filter-btn" onclick="filterByStatus('purchased')">可种植</button>
+                <button class="btn btn-sm btn-outline-danger filter-btn" onclick="filterByStatus('planted')">已种植</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn" onclick="filterByStatus('mine')">我的</button>
+              </div>
+
+              <label class="form-label mt-3">价格范围</label>
+              <input type="range" class="form-range" min="0" max="1000" step="50" id="price-range" oninput="updatePriceLabel(this.value)">
+              <div class="text-center">
+                <small>最高价格: <span id="price-label">1000</span> 虚拟币</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商品详情模态框 -->
+  <div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="productModalTitle"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="productModalBody">
+        </div>
+        <div class="modal-footer" id="productModalFooter">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let soilAreas = [];
+    let currentFilter = { type: 'all', status: 'all', maxPrice: 1000 };
+    let mapRenderer = null; // 使用通用地图渲染器
+    
+    // 获取CSRF令牌
+    function getCsrfToken() {
+      return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+    
+    // 初始化校园地图（使用通用渲染器）
+    function initCampusMap() {
+      console.log('🗺️ 开始初始化校园地图...');
+      
+      // 创建学生端地图渲染器（isAdmin = false）
+      mapRenderer = new SoilMapRenderer('campus-map', false);
+      console.log('✅ 地图渲染器已创建:', mapRenderer);
+      
+      // 重写数据加载完成后的回调，同步更新商品列表
+      const originalLoadMapData = mapRenderer.loadMapData.bind(mapRenderer);
+      mapRenderer.loadMapData = async function() {
+        console.log('📡 开始加载地图数据...');
+        await originalLoadMapData();
+        console.log('✅ 地图数据加载完成');
+        // 地图数据加载完成后，同步更新商品列表
+        soilAreas = mapRenderer.mapData.soil_areas || [];
+        console.log(`📊 土壤区域数量: ${soilAreas.length}`);
+        renderProductLists();
+        updateStats();
+      };
+    }
+    
+    // 重置地图视图
+    function resetMapView() {
+      if (mapRenderer && mapRenderer.map) {
+        mapRenderer.resetView();
+      }
+    }
+    
+    // 购买土壤区域（从地图弹窗调用）
+    function purchaseSoilArea(areaId) {
+      showProductDetail(areaId);
+    }
+    
+    // 加载土壤区域数据 - 从API获取最新数据
+    async function loadSoilAreas() {
+      try {
+        const response = await fetch('/api/soil-areas/');
+        const res = await response.json();
+        if (res.success) {
+          soilAreas = res.areas || [];
+          console.log(`📊 土壤区域已刷新: ${soilAreas.length} 个`);
+          renderProductLists();
+          updateStats();
+        }
+      } catch (error) {
+        console.error('加载土壤区域失败:', error);
+      }
+    }
+    
+    // 渲染商品列表
+    function renderProductLists() {
+      const allList = document.getElementById('all-products-list');
+      const plantingList = document.getElementById('planting-rights-list');
+      const namingList = document.getElementById('naming-rights-list');
+      const myList = document.getElementById('my-purchases-list');
+
+      allList.innerHTML = '';
+      plantingList.innerHTML = '';
+      namingList.innerHTML = '';
+      myList.innerHTML = '';
+
+      const currentUserId = getCurrentUserId();
+
+      // 过滤出可购买的商品（未被他人购买）
+      const availableAreas = soilAreas.filter(area => {
+        // 已被他人购买的不显示
+        if (area.planted_by && area.planted_by !== currentUserId) return false;
+        // 价格筛选
+        if (area.price > currentFilter.maxPrice) return false;
+        return true;
+      });
+
+      // 根据筛选条件过滤
+      const filteredAreas = availableAreas.filter(area => {
+        // 类型筛选
+        if (currentFilter.type !== 'all' && area.product_type !== currentFilter.type) return false;
+
+        // 状态筛选
+        if (currentFilter.status === 'purchased') {
+          // 可种植：用户已购买但未种植
+          return area.planted_by === currentUserId && area.status === 'available';
+        } else if (currentFilter.status === 'planted') {
+          // 已种植：用户已种植的
+          return area.planted_by === currentUserId && area.status === 'planted';
+        } else if (currentFilter.status === 'mine') {
+          // 我的：用户购买的所有（无论是否种植）
+          return area.planted_by === currentUserId;
+        } else if (currentFilter.status === 'available') {
+          // 可购买：未被购买且可购买
+          return !area.planted_by && area.status === 'available';
+        } else if (currentFilter.status === 'sold') {
+          // 已售出：已被购买
+          return !!area.planted_by;
+        }
+        return true;
+      });
+
+      // 渲染全部商品（只显示可购买的）
+      availableAreas.forEach(area => {
+        const card = createProductCard(area);
+        allList.appendChild(card.cloneNode(true));
+
+        if (area.product_type === 'planting_right') {
+          plantingList.appendChild(card.cloneNode(true));
+        } else {
+          namingList.appendChild(card.cloneNode(true));
+        }
+      });
+
+      // 渲染筛选结果
+      filteredAreas.forEach(area => {
+        const card = createProductCard(area, true);
+        myList.appendChild(card.cloneNode(true));
+      });
+    }
+    
+    // 创建商品卡片
+    function createProductCard(area, isMyItem = false) {
+      const card = document.createElement('div');
+      card.className = 'product-card';
+      card.onclick = () => showProductDetail(area.id);
+
+      const typeText = area.product_type === 'planting_right' ? '种植权' : '命名权';
+      const typeBadge = area.product_type === 'planting_right' ? 'badge-planting' : 'badge-naming';
+
+      // 判断状态
+      let statusText, statusClass;
+      const currentUserId = getCurrentUserId();
+      const amIOwner = area.planted_by === currentUserId;
+
+      if (!area.planted_by && area.status === 'available') {
+        statusText = '可购买';
+        statusClass = 'status-available';
+      } else if (amIOwner) {
+        if (area.status === 'planted') {
+          statusText = '已种植';
+          statusClass = 'status-planted';
+        } else {
+          statusText = '可种植';
+          statusClass = 'status-available';
+        }
+      } else {
+        statusText = '已售出';
+        statusClass = 'status-sold';
+      }
+
+      // 标识我的购买
+      const myBadge = amIOwner ? '<span class="badge bg-primary ms-2">我的</span>' : '';
+
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h5 class="mb-0">${area.name}${myBadge}</h5>
+          <span class="product-type-badge ${typeBadge}">${typeText}</span>
+        </div>
+        <p class="text-muted mb-2"><i class="fas fa-map-marker-alt"></i> ${area.location}</p>
+        <p class="mb-2">${area.description || '暂无描述'}</p>
+        ${area.tree_name ? `<p class="mb-2"><i class="fas fa-tree"></i> ${area.tree_name} ${area.tree_species ? '(' + area.tree_species + ')' : ''}</p>` : ''}
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="status-badge ${statusClass}">${statusText}</span>
+          <strong class="text-primary">${area.price} 虚拟币</strong>
+        </div>
+        ${area.story_title ? `<div class="story-section mt-2"><i class="fas fa-book"></i> 有故事</div>` : ''}
+      `;
+
+      return card;
+    }
+    
+    // 显示商品详情
+    async function showProductDetail(areaId) {
+      const area = soilAreas.find(a => a.id === areaId);
+      if (!area) return;
+      
+      const modal = new bootstrap.Modal(document.getElementById('productModal'));
+      const title = document.getElementById('productModalTitle');
+      const body = document.getElementById('productModalBody');
+      const footer = document.getElementById('productModalFooter');
+      
+      const typeText = area.product_type === 'planting_right' ? '种植权' : '命名权';
+      title.textContent = `${area.name} - ${typeText}`;
+      
+      body.innerHTML = `
+        <div class="row">
+          <div class="col-md-6">
+            <h6>基本信息</h6>
+            <p><strong>位置：</strong>${area.location}</p>
+            <p><strong>面积：</strong>${area.area_size} 平方米</p>
+            <p><strong>价格：</strong>${area.price} 虚拟币</p>
+            <p><strong>状态：</strong>${area.status === 'available' ? '可购买' : '已售出'}</p>
+            ${area.tree_name ? `<p><strong>树木：</strong>${area.tree_name} ${area.tree_species ? '(' + area.tree_species + ')' : ''}</p>` : ''}
+          </div>
+          <div class="col-md-6">
+            <h6>描述</h6>
+            <p>${area.description || '暂无描述'}</p>
+          </div>
+        </div>
+        ${area.story_title ? `
+          <hr>
+          <h6><i class="fas fa-book"></i> ${area.story_title}</h6>
+          <p>${area.story_content || ''}</p>
+        ` : ''}
+      `;
+      
+      footer.innerHTML = '';
+      if (area.status === 'available') {
+        footer.innerHTML = `
+          <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" onclick="event.stopPropagation(); purchaseArea(${area.id})">
+            <i class="fas fa-shopping-cart"></i> 购买 (${area.price} 虚拟币)
+          </button>
+        `;
+      } else if (isMyPurchase(area.planted_by)) {
+        footer.innerHTML = `
+          <button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+          <button class="btn btn-primary" onclick="event.stopPropagation(); editStory(${area.id})">
+            <i class="fas fa-edit"></i> 编辑故事
+          </button>
+        `;
+      } else {
+        footer.innerHTML = `<button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>`;
+      }
+      
+      modal.show();
+    }
+    
+    // 购买区域
+    async function purchaseArea(areaId) {
+      if (!confirm('确定要购买这个区域吗？')) return;
+
+      const purchaseBtn = event.target.closest('button');
+      const originalText = purchaseBtn.innerHTML;
+      purchaseBtn.disabled = true;
+      purchaseBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>购买中...';
+
+      try {
+        const response = await fetch(`/api/soil-areas/${areaId}/purchase/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          }
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+          alert('购买成功！');
+          // 关闭模态框
+          const modal = bootstrap.Modal.getInstance(document.getElementById('productModal'));
+          if (modal) modal.hide();
+
+          // 本地更新数据（立即更新UI，无需等待刷新）
+          const areaIndex = soilAreas.findIndex(a => a.id === areaId);
+          if (areaIndex !== -1) {
+            soilAreas[areaIndex].status = 'planted';
+            soilAreas[areaIndex].planted_by = getCurrentUserId();
+            soilAreas[areaIndex].planted = true;
+          }
+
+          // 刷新列表显示
+          renderProductLists();
+          updateStats();
+
+          // 如果有地图渲染器，也刷新地图
+          if (mapRenderer && mapRenderer.loadMapData) {
+            mapRenderer.loadMapData();
+          }
+        } else {
+          alert(data.error || '购买失败');
+          purchaseBtn.disabled = false;
+          purchaseBtn.innerHTML = originalText;
+        }
+      } catch (error) {
+        console.error('购买失败:', error);
+        alert('购买失败，请重试');
+        purchaseBtn.disabled = false;
+        purchaseBtn.innerHTML = originalText;
+      }
+    }
+    
+    // HTML转义函数
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    // 编辑故事 - 使用弹窗
+    function editStory(areaId) {
+      const area = soilAreas.find(a => a.id === areaId);
+      if (!area) {
+        alert('未找到该区域信息');
+        return;
+      }
+
+      // 完全关闭可能打开的商品详情弹窗
+      const productModalEl = document.getElementById('productModal');
+      if (productModalEl) {
+        const productModal = bootstrap.Modal.getInstance(productModalEl);
+        if (productModal) {
+          productModal.hide();
+        }
+      }
+
+      // 移除旧的编辑故事模态框和其背景遮罩
+      const existingModal = document.getElementById('editStoryModal');
+      if (existingModal) existingModal.remove();
+      // 只移除编辑故事模态框相关的背景遮罩，不影响其他弹窗
+      const existingBackdrops = document.querySelectorAll('#editStoryModal ~ .modal-backdrop');
+      existingBackdrops.forEach(el => el.remove());
+
+      // 创建编辑故事模态框
+      const modalHtml = `
+        <div class="modal fade" id="editStoryModal" tabindex="-1" data-bs-backdrop="static">
+          <div class="modal-dialog modal-dialog-centered modal-md">
+            <div class="modal-content">
+              <div class="modal-header" style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white;">
+                <h5 class="modal-title"><i class="fas fa-pen-fancy me-2"></i>编辑我的绿植故事</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <!-- 区域信息 -->
+                <div class="alert alert-info py-2 mb-3">
+                  <i class="fas fa-info-circle me-2"></i>
+                  <strong>${escapeHtml(area.tree_name || area.name)}</strong>
+                  ${area.original_tree_name ? `<small class="text-muted ms-2">(原名: ${escapeHtml(area.original_tree_name)})</small>` : ''}
+                  <small class="text-muted ms-2 d-block">${escapeHtml(area.location) || '记录你与这片绿色的故事'}</small>
+                </div>
+
+                <form id="editStoryForm">
+                  <div class="mb-3">
+                    <label class="form-label"><i class="fas fa-heading me-1"></i>故事标题</label>
+                    <input type="text" class="form-control" id="editStoryTitle" placeholder="给你的故事起个标题..." maxlength="200" value="${escapeHtml(area.story_title || '')}">
+                    <small class="text-muted">最多200字</small>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label"><i class="fas fa-book-open me-1"></i>故事内容</label>
+                    <textarea class="form-control" id="editStoryContent" rows="6" placeholder="写下你与这片绿色的故事...">${escapeHtml(area.story_content || '')}</textarea>
+                    <small class="text-muted">支持换行，尽情表达</small>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                  <i class="fas fa-times me-1"></i>取消
+                </button>
+                <button type="button" class="btn btn-success" id="saveStoryBtn">
+                  <i class="fas fa-save me-1"></i>保存故事
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+      // 绑定保存按钮事件
+      document.getElementById('saveStoryBtn').addEventListener('click', async function() {
+        const title = document.getElementById('editStoryTitle').value.trim();
+        const content = document.getElementById('editStoryContent').value.trim();
+
+        if (!title || !content) {
+          alert('请填写标题和内容');
+          return;
+        }
+
+        const saveBtn = this;
+        const originalText = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>保存中...';
+
+        try {
+          const response = await fetch(`/api/soil-areas/${areaId}/story/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({
+              title: title,
+              content: content,
+              images: []
+            })
+          });
+
+          if (response.ok) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editStoryModal'));
+            modal.hide();
+            alert('故事保存成功！');
+
+            // 刷新地图和商品列表
+            if (mapRenderer && mapRenderer.loadMapData) {
+              mapRenderer.loadMapData();
+            }
+            loadSoilAreas();
+          } else {
+            const data = await response.json();
+            alert(data.error || '保存失败，请重试');
+          }
+        } catch (error) {
+          console.error('保存故事失败:', error);
+          alert('保存失败，请重试');
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = originalText;
+        }
+      });
+
+      const modal = new bootstrap.Modal(document.getElementById('editStoryModal'));
+      modal.show();
+
+      document.getElementById('editStoryModal').addEventListener('hidden.bs.modal', function() {
+        this.remove();
+      });
+    }
+    
+    // 获取当前用户ID（处理字符串和数字比较）
+    function getCurrentUserId() {
+      const userInfoEl = document.getElementById('user-info');
+      if (userInfoEl) {
+        const userId = userInfoEl.getAttribute('data-user-id');
+        return userId && userId !== '0' ? parseInt(userId) : null;
+      }
+      const userId = '{{ request.user.id }}';
+      return userId && userId !== 'None' && userId !== '' ? parseInt(userId) : null;
+    }
+    
+    // 检查是否是当前用户购买的
+    function isMyPurchase(plantedBy) {
+      if (!plantedBy) return false;
+      const currentUserId = getCurrentUserId();
+      if (currentUserId === null) return false;
+      return parseInt(plantedBy) === currentUserId;
+    }
+    
+    // 更新统计
+    function updateStats() {
+      const currentUserId = getCurrentUserId();
+
+      // 计算统计
+      const total = soilAreas.length;
+      const available = soilAreas.filter(a => !a.planted_by && a.status === 'available').length;
+      const sold = soilAreas.filter(a => a.planted_by).length;
+      const myPurchases = soilAreas.filter(a => a.planted_by === currentUserId).length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-available').textContent = available;
+      document.getElementById('stat-sold').textContent = sold;
+      document.getElementById('stat-my-purchases').textContent = myPurchases;
+    }
+    
+    // 筛选功能
+    function filterByType(type) {
+      currentFilter.type = type;
+      // 更新按钮样式
+      document.querySelectorAll('button[onclick^="filterByType"]').forEach(btn => {
+        btn.classList.remove('btn-primary', 'btn-info', 'btn-warning');
+        btn.classList.add('btn-outline-primary', 'btn-outline-info', 'btn-outline-warning');
+      });
+      event.target.classList.remove('btn-outline-primary', 'btn-outline-info', 'btn-outline-warning');
+      // 根据类型添加对应颜色
+      if (type === 'all') event.target.classList.add('btn-primary');
+      else if (type === 'planting_right') event.target.classList.add('btn-info');
+      else if (type === 'naming_right') event.target.classList.add('btn-warning');
+      renderProductLists();
+    }
+
+    function filterByStatus(status) {
+      currentFilter.status = status;
+      // 更新按钮样式
+      document.querySelectorAll('button[onclick^="filterByStatus"]').forEach(btn => {
+        btn.classList.remove('btn-success', 'btn-danger', 'btn-primary');
+        btn.classList.add('btn-outline-success', 'btn-outline-danger', 'btn-outline-primary');
+      });
+      event.target.classList.remove('btn-outline-success', 'btn-outline-danger', 'btn-outline-primary');
+      // 根据状态添加对应颜色
+      if (status === 'purchased') event.target.classList.add('btn-success');
+      else if (status === 'planted') event.target.classList.add('btn-danger');
+      else if (status === 'mine') event.target.classList.add('btn-primary');
+      renderProductLists();
+    }
+
+    // 初始化筛选按钮样式
+    function initFilterButtons() {
+      // 默认选中"全部"类型按钮
+      const typeAllBtn = document.querySelector('button[onclick="filterByType(\'all\')"]');
+      if (typeAllBtn) {
+        typeAllBtn.classList.remove('btn-outline-primary');
+        typeAllBtn.classList.add('btn-primary');
+      }
+      // 默认选中"我的"状态按钮
+      const statusMineBtn = document.querySelector('button[onclick="filterByStatus(\'mine\')"]');
+      if (statusMineBtn) {
+        statusMineBtn.classList.remove('btn-outline-primary');
+        statusMineBtn.classList.add('btn-primary');
+      }
+    }
+    
+    function updatePriceLabel(value) {
+      document.getElementById('price-label').textContent = value;
+      currentFilter.maxPrice = parseInt(value);
+      renderProductLists();
+    }
+    
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      initCampusMap();
+      initFilterButtons();
+    });
+  </script>
+</body>
+</html>
+
